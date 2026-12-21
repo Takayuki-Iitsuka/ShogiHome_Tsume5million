@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import lockfile, { LockOptions } from "proper-lockfile";
-import { OperationOptions } from "retry";
 
 // EXTENSIONS:
 //   .tmp  - temporary file
@@ -16,7 +15,7 @@ const lockOptions: LockOptions = {
 };
 
 // retry options are available only in the async version
-const retryOptions: OperationOptions = {
+const retryOptions: NonNullable<Exclude<LockOptions["retries"], number>> = {
   retries: 3,
   factor: 1.5,
   minTimeout: 100,
