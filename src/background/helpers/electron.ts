@@ -11,5 +11,8 @@ export async function openPath(path: string) {
   if (!(await exists(path))) {
     throw new Error(t.failedToOpenDirectory(path));
   }
-  shell.openPath(path);
+  const err = await shell.openPath(path);
+  if (err) {
+    throw new Error(err);
+  }
 }

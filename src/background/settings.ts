@@ -111,6 +111,10 @@ const appSettingsPath = path.join(userDir, "app_setting.json");
 
 export async function saveAppSettings(settings: AppSettings): Promise<void> {
   await writeFileAtomic(appSettingsPath, JSON.stringify(settings, undefined, 2), "utf8");
+  appSettingsCache = normalizeAppSettings(settings, {
+    returnCode: defaultReturnCode,
+    autoSaveDirectory: docDir, // Deprecated
+  });
 }
 
 const defaultReturnCode = process.platform === "win32" ? "\r\n" : "\n";
@@ -133,7 +137,12 @@ function loadAppSettingsSync(): AppSettings {
   if (!fs.existsSync(appSettingsPath)) {
     return getDefaultAppSettings();
   }
-  return loadAppSettingsFromMemory(fs.readFileSync(appSettingsPath, "utf8"));
+  try {
+    return loadAppSettingsFromMemory(fs.readFileSync(appSettingsPath, "utf8"));
+  } catch (e) {
+    getAppLogger().error("failed to read app settings: %s", e);
+    return getDefaultAppSettings();
+  }
 }
 
 let appSettingsCache: AppSettings;
@@ -149,7 +158,12 @@ export async function loadAppSettings(): Promise<AppSettings> {
   if (!(await exists(appSettingsPath))) {
     return getDefaultAppSettings();
   }
-  return loadAppSettingsFromMemory(await fs.promises.readFile(appSettingsPath, "utf8"));
+  try {
+    return loadAppSettingsFromMemory(await fs.promises.readFile(appSettingsPath, "utf8"));
+  } catch (e) {
+    getAppLogger().error("failed to read app settings: %s", e);
+    return getDefaultAppSettings();
+  }
 }
 
 const batchConversionSettingsPath = path.join(rootDir, "batch_conversion_setting.json");

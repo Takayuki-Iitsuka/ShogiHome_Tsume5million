@@ -31,7 +31,13 @@ import { LogLevel, LogType } from "@/common/log.js";
 import { USIEngine, USIEngineLaunchOptions } from "@/common/settings/usi.js";
 import { Bridge } from "@/renderer/ipc/bridge.js";
 import { Language, setLanguage } from "@/common/i18n/index.js";
-import { BookFormat } from "@/common/book.js";
+import { BookFormat, BookLoadingOptions } from "@/common/book.js";
+import {
+  closeBookSession,
+  openBookAsNewSession,
+  searchBookMoves,
+} from "@/background/book/index.js";
+import { TsumeRandomLinesResult } from "@/common/tsume.js";
 
 const bridge: Bridge = {
   // Core
@@ -175,7 +181,7 @@ const bridge: Bridge = {
   async getTsumeLines(): Promise<string[]> {
     throw new Error("This feature is not available on command line tool");
   },
-  async getRandomTsumeLines(): Promise<string> {
+  async getRandomTsumeLines(): Promise<TsumeRandomLinesResult> {
     throw new Error("This feature is not available on command line tool");
   },
 
@@ -192,11 +198,13 @@ const bridge: Bridge = {
   async openBook(): Promise<void> {
     throw new Error("This feature is not available on command line tool");
   },
-  async openBookAsNewSession(): Promise<number> {
-    throw new Error("This feature is not available on command line tool");
+  async openBookAsNewSession(path: string, json: string): Promise<number> {
+    const options = JSON.parse(json) as BookLoadingOptions;
+    const { session } = await openBookAsNewSession(path, options);
+    return session;
   },
-  async closeBookSession(): Promise<void> {
-    throw new Error("This feature is not available on command line tool");
+  async closeBookSession(session: number): Promise<void> {
+    closeBookSession(session);
   },
   async saveBook(): Promise<void> {
     throw new Error("This feature is not available on command line tool");
@@ -207,8 +215,8 @@ const bridge: Bridge = {
   async getBookFormat(): Promise<BookFormat> {
     throw new Error("This feature is not available on command line tool");
   },
-  async searchBookMoves(): Promise<string> {
-    throw new Error("This feature is not available on command line tool");
+  async searchBookMoves(session: number, sfen: string): Promise<string> {
+    return JSON.stringify(await searchBookMoves(session, sfen));
   },
   async updateBookMove(): Promise<void> {
     throw new Error("This feature is not available on command line tool");

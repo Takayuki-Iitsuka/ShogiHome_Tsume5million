@@ -55,7 +55,7 @@ function parseScoreMate(arg: string): number {
 function parseInfoCommand(args: string): USIInfoCommand {
   const result: USIInfoCommand = {};
   const s = args.split(" ");
-  for (let i = 0; i < args.length; i += 1) {
+  for (let i = 0; i < s.length; i += 1) {
     switch (s[i]) {
       case "depth":
         result.depth = Number(s[i + 1]);
@@ -604,7 +604,7 @@ export class EngineProcess {
 
     // go command
     let mainOption = "";
-    let timeOptions = "";
+    let timeOptions: string;
     if (this.reservedGoCommand.ponder) {
       mainOption = "ponder";
       timeOptions = buildPonderTimeOptions(this.reservedGoCommand.timeState);

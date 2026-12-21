@@ -117,14 +117,18 @@ export class ArgumentsParser {
   }
 
   parse(): void {
-    let bareArgIndex = 0;
+    let bareOnly = false;
     for (let i = 2; i < process.argv.length; i++) {
       const arg = process.argv[i];
-      if (i === bareArgIndex) {
+      if (bareOnly) {
         // bare arg (follows "--")
         this.bareArgs.push(arg);
       } else if (this.valueKeys.includes(arg)) {
         // string
+        if (i + 1 >= process.argv.length) {
+          this.onError(`${arg} option requires a value`);
+          return;
+        }
         const value = process.argv[++i];
         const restriction = this.stringRestrictions.get(arg);
         if (restriction) {
@@ -135,15 +139,20 @@ export class ArgumentsParser {
         this.values.set(arg, value);
       } else if (this.numberKeys.includes(arg)) {
         // number
-        const value = Number(process.argv[++i]);
+        if (i + 1 >= process.argv.length) {
+          this.onError(`${arg} option requires a number`);
+          return;
+        }
+        const raw = process.argv[++i];
+        const value = raw.trim() === "" ? NaN : Number(raw);
         if (Number.isNaN(value)) {
-          this.onError(`${arg} option must be a number: ${process.argv[i]}`);
+          this.onError(`${arg} option must be a number: ${raw}`);
         }
         const restriction = this.numberRestrictions.get(arg);
-        if (restriction?.min && value < restriction.min) {
+        if (restriction?.min !== undefined && value < restriction.min) {
           this.onError(`${arg} option must be greater than or equal to ${restriction.min}`);
         }
-        if (restriction?.max && value > restriction.max) {
+        if (restriction?.max !== undefined && value > restriction.max) {
           this.onError(`${arg} option must be less than or equal to ${restriction.max}`);
         }
         this.numbers.set(arg, value);
@@ -151,8 +160,8 @@ export class ArgumentsParser {
         // boolean
         this.flags.set(arg, true);
       } else if (arg === "--") {
-        // next arg is bare
-        bareArgIndex = i + 1;
+        // all following args are bare
+        bareOnly = true;
       } else if (arg === "--help") {
         // show help
         this.showHelp();

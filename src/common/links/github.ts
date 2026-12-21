@@ -8,6 +8,11 @@ export const ghAccount = "sunfish-shogi";
 export const ghRepository = "shogihome";
 export const ghDomain = "github.com";
 export const ghioDomain = `${ghAccount}.github.io`;
+
+// 本フォーク（ShogiHome Tsume5million）のリポジトリ情報（更新チェック・リリース管理用）
+export const forkGhAccount = "Takayuki-Iitsuka";
+export const forkGhRepository = "ShogiHome_Tsume5million";
+export const forkGhioDomain = `${forkGhAccount.toLowerCase()}.github.io`;
 const howToUseTitle = "%E4%BD%BF%E3%81%84%E6%96%B9";
 const fileNameTemplateTitle =
   "%E6%A3%8B%E8%AD%9C%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB%E5%90%8D%E3%83%86%E3%83%B3%E3%83%97%E3%83%AC%E3%83%BC%E3%83%88";

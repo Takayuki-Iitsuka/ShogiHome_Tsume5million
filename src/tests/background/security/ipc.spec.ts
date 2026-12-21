@@ -4,10 +4,10 @@ import { validateIPCSender } from "@/background/security/ipc.js";
 describe("security/ipc", () => {
   it("validateIPCSender/allowed", () => {
     validateIPCSender({ url: "app://bundle/foo/bar.baz" } as any);
-    validateIPCSender(null);
   });
 
   it("validateIPCSender/notAllowed", () => {
+    expect(() => validateIPCSender(null)).toThrow();
     // hostname must be bundle
     expect(() => validateIPCSender({ url: "app://localhost/foo/bar.baz" } as any)).toThrow();
     // http, https, file, user-file not allowed

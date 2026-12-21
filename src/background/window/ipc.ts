@@ -91,6 +91,7 @@ import { AppSettingsUpdate } from "@/common/settings/app.js";
 import { convertRecordFiles } from "@/background/file/conversion.js";
 import {
   buildIndex as buildTsumeIndex,
+  clearIndexCache as clearTsumeIndexCache,
   getLines as getTsumeLines,
   getRandomLines as getRandomTsumeLines,
 } from "@/background/file/tsumeDatabase.js";
@@ -109,7 +110,7 @@ import { SessionStates } from "@/common/advanced/monitor.js";
 import { createCommandWindow } from "./prompt.js";
 import { PromptTarget } from "@/common/advanced/prompt.js";
 import { Command, CommandType } from "@/common/advanced/command.js";
-import { tsumeFileExtension } from "@/common/tsume.js";
+import { allowedTsumeFileNames, TsumeRandomLinesResult } from "@/common/tsume.js";
 import { fetch } from "@/background/helpers/http.js";
 import * as uri from "@/common/uri.js";
 import { openPath } from "@/background/helpers/electron.js";
@@ -146,6 +147,24 @@ const isWindows = process.platform === "win32";
 let mainWindow: BrowserWindow;
 let appState = AppState.NORMAL;
 let closable = false;
+
+function getDialogParentWindow(sender?: WebContents): BrowserWindow {
+  const win =
+    (sender ? BrowserWindow.fromWebContents(sender) : null) ??
+    BrowserWindow.getFocusedWindow() ??
+    (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null);
+  if (!win || win.isDestroyed()) {
+    throw new Error("Failed to open dialog by unexpected error.");
+  }
+  return win;
+}
+
+function sendToMainWindow(channel: Renderer, ...args: unknown[]): void {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) {
+    return;
+  }
+  mainWindow.webContents.send(channel, ...args);
+}
 
 export function setupIPC(win: BrowserWindow): void {
   mainWindow = win;
@@ -221,7 +240,9 @@ ipcMain.on(Background.OPEN_WEB_BROWSER, (event, url: string) => {
     return;
   }
   getAppLogger().debug(`open web browser: ${url}`);
-  shell.openExternal(url);
+  shell.openExternal(url).catch((e) => {
+    sendError(e instanceof Error ? e : new Error(String(e)));
+  });
 });
 
 ipcMain.handle(
@@ -257,11 +278,9 @@ async function showOpenDialog(
   defaultPath?: string,
   filters?: FileFilter[],
   buttonLabel?: string,
+  sender?: WebContents,
 ): Promise<string> {
-  const win = BrowserWindow.getFocusedWindow();
-  if (!win) {
-    throw new Error("Failed to open dialog by unexpected error.");
-  }
+  const win = getDialogParentWindow(sender);
   const ret = await dialog.showOpenDialog(win, {
     defaultPath,
     properties,
@@ -280,11 +299,9 @@ async function showSaveDialog(
   defaultPath: string,
   filters: FileFilter[],
   buttonLabel?: string,
+  sender?: WebContents,
 ): Promise<string> {
-  const win = BrowserWindow.getFocusedWindow();
-  if (!win) {
-    throw new Error("failed to open dialog by unexpected error.");
-  }
+  const win = getDialogParentWindow(sender);
   filters.sort((lhs, rhs) => {
     return defaultPath.endsWith("." + lhs.extensions[0])
       ? -1
@@ -464,47 +481,64 @@ ipcMain.handle(Background.LOAD_SFEN_FILE, async (event, path: string): Promise<s
 ipcMain.handle(Background.OPEN_TSUME_DIRECTORY, async (event): Promise<string> => {
   validateIPCSender(event.senderFrame);
   getAppLogger().debug("open tsume directory dialog");
-  const win = BrowserWindow.getFocusedWindow();
-  if (!win) {
-    throw new Error("Failed to open dialog by unexpected error.");
-  }
+  const win = getDialogParentWindow(event.sender);
+  const appSettings = await loadAppSettings();
   const ret = await dialog.showOpenDialog(win, {
+    defaultPath: appSettings.tsumeDataDirectory || undefined,
     properties: ["openDirectory"],
   });
-  return ret.canceled ? "" : ret.filePaths[0];
+  return ret.canceled || ret.filePaths.length === 0 ? "" : ret.filePaths[0];
 });
 
-// 詰将棋データファイル以外を読み取らせないための検証。
+// 詰将棋データファイル以外・設定フォルダ外・UNCパスを読み取らせないための厳格な検証。
 // 全ての詰将棋関連ハンドラーで共通に適用する。
-function validateTsumeFilePath(filePath: string): void {
-  if (!filePath.endsWith(tsumeFileExtension)) {
+async function validateTsumeFilePath(filePath: unknown): Promise<string> {
+  if (typeof filePath !== "string" || !filePath) {
+    throw new Error(t.fileExtensionNotSupported);
+  }
+  // Windows UNC パス（SMB 認証情報漏洩リスク）を拒否する。
+  if (filePath.startsWith("\\\\") || filePath.startsWith("//")) {
     throw new Error(`${t.fileExtensionNotSupported}: ${filePath}`);
   }
+  const appSettings = await loadAppSettings();
+  if (!appSettings.tsumeDataDirectory) {
+    throw new Error(t.tsumeDataDirectoryNotSet);
+  }
+  const baseDir = path.resolve(appSettings.tsumeDataDirectory);
+  const resolved = path.resolve(filePath);
+  const rel = path.relative(baseDir, resolved);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new Error(`${t.fileExtensionNotSupported}: ${filePath}`);
+  }
+  const baseName = path.basename(resolved).toLowerCase();
+  if (rel.toLowerCase() !== baseName || !allowedTsumeFileNames.has(baseName)) {
+    throw new Error(`${t.fileExtensionNotSupported}: ${filePath}`);
+  }
+  return resolved;
 }
 
 ipcMain.handle(Background.BUILD_TSUME_INDEX, async (event, filePath: string): Promise<number> => {
   validateIPCSender(event.senderFrame);
-  validateTsumeFilePath(filePath);
-  getAppLogger().debug(`build tsume index: ${filePath}`);
-  return buildTsumeIndex(filePath);
+  const safePath = await validateTsumeFilePath(filePath);
+  getAppLogger().debug(`build tsume index: ${safePath}`);
+  return buildTsumeIndex(safePath);
 });
 
 ipcMain.handle(
   Background.GET_TSUME_LINES,
   async (event, filePath: string, lineNumbers: number[]): Promise<string[]> => {
     validateIPCSender(event.senderFrame);
-    validateTsumeFilePath(filePath);
-    return getTsumeLines(filePath, lineNumbers);
+    const safePath = await validateTsumeFilePath(filePath);
+    return getTsumeLines(safePath, lineNumbers);
   },
 );
 
 ipcMain.handle(
   Background.GET_RANDOM_TSUME_LINES,
-  async (event, filePath: string, count: number): Promise<string> => {
+  async (event, filePath: string, count: number): Promise<TsumeRandomLinesResult> => {
     validateIPCSender(event.senderFrame);
-    validateTsumeFilePath(filePath);
-    const result = await getRandomTsumeLines(filePath, count);
-    return JSON.stringify(result);
+    const safePath = await validateTsumeFilePath(filePath);
+    return await getRandomTsumeLines(safePath, count);
   },
 );
 
@@ -517,7 +551,12 @@ ipcMain.handle(Background.LOAD_APP_SETTINGS, async (event): Promise<string> => {
 ipcMain.handle(Background.SAVE_APP_SETTINGS, async (event, json: string): Promise<void> => {
   validateIPCSender(event.senderFrame);
   getAppLogger().debug("save app settings");
-  await saveAppSettings(JSON.parse(json));
+  const prevSettings = await loadAppSettings();
+  const nextSettings = JSON.parse(json);
+  await saveAppSettings(nextSettings);
+  if (prevSettings.tsumeDataDirectory !== nextSettings.tsumeDataDirectory) {
+    clearTsumeIndexCache();
+  }
 });
 
 ipcMain.handle(Background.LOAD_BATCH_CONVERSION_SETTINGS, async (event): Promise<string> => {
@@ -612,7 +651,7 @@ ipcMain.on(Background.ADD_RECORD_FILE_HISTORY, (event, path: string): void => {
 ipcMain.handle(Background.CLEAR_RECORD_FILE_HISTORY, async (event): Promise<void> => {
   validateIPCSender(event.senderFrame);
   getAppLogger().debug("clear record file history");
-  clearHistory();
+  await clearHistory();
 });
 
 ipcMain.handle(Background.SAVE_RECORD_FILE_BACKUP, async (event, kif: string): Promise<void> => {
@@ -768,7 +807,10 @@ ipcMain.handle(
   Background.IMPORT_BOOK_MOVES,
   async (event, session: number, json: string): Promise<string> => {
     validateIPCSender(event.senderFrame);
-    return JSON.stringify(await importBookMoves(session, JSON.parse(json), sendProgress));
+    const appSettings = await loadAppSettings();
+    return JSON.stringify(
+      await importBookMoves(session, JSON.parse(json), sendProgress, appSettings.textDecodingRule),
+    );
   },
 );
 
@@ -1041,7 +1083,9 @@ ipcMain.handle(
 function sendPromptCommand(target: PromptTarget, sessionID: number, command: Command): void {
   const prompts = getPrompts(target, sessionID);
   prompts.forEach((prompt) => {
-    prompt.send(Renderer.PROMPT_COMMAND, JSON.stringify(command));
+    if (!prompt.isDestroyed()) {
+      prompt.send(Renderer.PROMPT_COMMAND, JSON.stringify(command));
+    }
   });
 }
 
@@ -1087,7 +1131,9 @@ ipcMain.handle(Background.GET_VERSION_STATUS, async (event) => {
 
 ipcMain.on(Background.OPEN_LOG_FILE, (event, logType: LogType) => {
   validateIPCSender(event.senderFrame);
-  openPath(getLogFilePath(logType));
+  openPath(getLogFilePath(logType)).catch((e) => {
+    sendError(e instanceof Error ? e : new Error(String(e)));
+  });
 });
 
 ipcMain.on(Background.LOG, (event, level: LogLevel, message: string) => {
@@ -1119,7 +1165,7 @@ export function onClose(): void {
   if (isBookUnsaved(defaultBookSession)) {
     confirmations.push(t.anyBookMovesAreUnsavedDoYouReallyWantToDiscardThemAndCloseTheApp);
   }
-  mainWindow.webContents.send(Renderer.CLOSE, confirmations);
+  sendToMainWindow(Renderer.CLOSE, confirmations);
 }
 
 export function sendError(e: Error): void {
@@ -1129,54 +1175,54 @@ export function sendError(e: Error): void {
     }
     return;
   }
-  mainWindow.webContents.send(Renderer.SEND_ERROR, e.message || e.name);
+  sendToMainWindow(Renderer.SEND_ERROR, e.message || e.name);
 }
 
 export function sendMessage(message: Message): void {
-  mainWindow.webContents.send(Renderer.SEND_MESSAGE, JSON.stringify(message));
+  sendToMainWindow(Renderer.SEND_MESSAGE, JSON.stringify(message));
 }
 
 export function sendNotification(message: string, url?: string): void {
-  mainWindow.webContents.send(Renderer.SEND_NOTIFICATION, message, url);
+  sendToMainWindow(Renderer.SEND_NOTIFICATION, message, url);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function onMenuEvent(event: MenuEvent, ...args: any[]): void {
-  mainWindow.webContents.send(Renderer.MENU_EVENT, event, ...args);
+  sendToMainWindow(Renderer.MENU_EVENT, event, ...args);
 }
 
 export function updateAppSettings(settings: AppSettingsUpdate): void {
-  mainWindow.webContents.send(Renderer.UPDATE_APP_SETTINGS, JSON.stringify(settings));
+  sendToMainWindow(Renderer.UPDATE_APP_SETTINGS, JSON.stringify(settings));
 }
 
 export function openRecord(path: string): void {
   if (isSupportedRecordFilePath(path)) {
-    mainWindow.webContents.send(Renderer.OPEN_RECORD, path);
+    sendToMainWindow(Renderer.OPEN_RECORD, path);
   }
 }
 
 function sendProgress(progress: number): void {
-  mainWindow.webContents.send(Renderer.PROGRESS, progress);
+  sendToMainWindow(Renderer.PROGRESS, progress);
 }
 
 setUSIHandlers({
   onUSIBestMove(sessionID: number, usi: string, usiMove: string, ponder?: string): void {
-    mainWindow.webContents.send(Renderer.USI_BEST_MOVE, sessionID, usi, usiMove, ponder);
+    sendToMainWindow(Renderer.USI_BEST_MOVE, sessionID, usi, usiMove, ponder);
   },
   onUSICheckmate(sessionID: number, usi: string, usiMoves: string[]): void {
-    mainWindow.webContents.send(Renderer.USI_CHECKMATE, sessionID, usi, usiMoves);
+    sendToMainWindow(Renderer.USI_CHECKMATE, sessionID, usi, usiMoves);
   },
   onUSICheckmateNotImplemented(sessionID: number): void {
-    mainWindow.webContents.send(Renderer.USI_CHECKMATE_NOT_IMPLEMENTED, sessionID);
+    sendToMainWindow(Renderer.USI_CHECKMATE_NOT_IMPLEMENTED, sessionID);
   },
   onUSICheckmateTimeout(sessionID: number, usi: string): void {
-    mainWindow.webContents.send(Renderer.USI_CHECKMATE_TIMEOUT, sessionID, usi);
+    sendToMainWindow(Renderer.USI_CHECKMATE_TIMEOUT, sessionID, usi);
   },
   onUSINoMate(sessionID: number, usi: string): void {
-    mainWindow.webContents.send(Renderer.USI_NO_MATE, sessionID, usi);
+    sendToMainWindow(Renderer.USI_NO_MATE, sessionID, usi);
   },
   onUSIInfo(sessionID: number, usi: string, info: USIInfoCommand): void {
-    mainWindow.webContents.send(Renderer.USI_INFO, sessionID, usi, JSON.stringify(info));
+    sendToMainWindow(Renderer.USI_INFO, sessionID, usi, JSON.stringify(info));
   },
   onEngineProcessStats(
     _: number,
@@ -1193,22 +1239,22 @@ setUSIHandlers({
 
 setHandlers({
   onCSAGameSummary(sessionID: number, gameSummary: CSAGameSummary): void {
-    mainWindow.webContents.send(Renderer.CSA_GAME_SUMMARY, sessionID, JSON.stringify(gameSummary));
+    sendToMainWindow(Renderer.CSA_GAME_SUMMARY, sessionID, JSON.stringify(gameSummary));
   },
   onCSAReject(sessionID: number): void {
-    mainWindow.webContents.send(Renderer.CSA_REJECT, sessionID);
+    sendToMainWindow(Renderer.CSA_REJECT, sessionID);
   },
   onCSAStart(sessionID: number, playerStates: CSAPlayerStates): void {
-    mainWindow.webContents.send(Renderer.CSA_START, sessionID, JSON.stringify(playerStates));
+    sendToMainWindow(Renderer.CSA_START, sessionID, JSON.stringify(playerStates));
   },
   onCSAMove(sessionID: number, move: string, playerStates: CSAPlayerStates): void {
-    mainWindow.webContents.send(Renderer.CSA_MOVE, sessionID, move, JSON.stringify(playerStates));
+    sendToMainWindow(Renderer.CSA_MOVE, sessionID, move, JSON.stringify(playerStates));
   },
   onCSAGameResult(sessionID: number, specialMove: CSASpecialMove, gameResult: CSAGameResult): void {
-    mainWindow.webContents.send(Renderer.CSA_GAME_RESULT, sessionID, specialMove, gameResult);
+    sendToMainWindow(Renderer.CSA_GAME_RESULT, sessionID, specialMove, gameResult);
   },
   onCSAClose(sessionID: number): void {
-    mainWindow.webContents.send(Renderer.CSA_CLOSE, sessionID);
+    sendToMainWindow(Renderer.CSA_CLOSE, sessionID);
     allowAppSuspension(getPowerSaveBlockKeyForCSA(sessionID));
   },
   sendPromptCommand: sendPromptCommand.bind(this, PromptTarget.CSA),

@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
-const pluginPath = path.resolve(root, "node_modules/.bin/protoc-gen-ts_proto");
+const pluginBin = process.platform === "win32" ? "protoc-gen-ts_proto.cmd" : "protoc-gen-ts_proto";
+const pluginPath = path.resolve(root, "node_modules/.bin", pluginBin);
 
 const protoFiles = [
   "src/background/book/proto/sbk.proto",

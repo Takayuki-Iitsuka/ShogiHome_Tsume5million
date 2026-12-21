@@ -51,8 +51,20 @@ export function handleUserFile(req: Request): Response | Promise<Response> {
     if (!allowedUserFileExtensions.includes(ext)) {
       return new Response("not allowed", { status: 403 });
     }
-    const fileURL = "file://" + pathname;
-    return net.fetch(fileURL);
+    // 連続スラッシュ（//host/...）による UNC ホスト解釈やスキーム注入を防ぐ。
+    if (!pathname.startsWith("/") || pathname.startsWith("//")) {
+      return new Response("not allowed", { status: 403 });
+    }
+    let fileURL: URL;
+    try {
+      fileURL = new URL("file://" + pathname);
+    } catch {
+      return new Response("bad", { status: 400 });
+    }
+    if (fileURL.protocol !== "file:" || fileURL.host !== "") {
+      return new Response("not allowed", { status: 403 });
+    }
+    return net.fetch(fileURL.toString());
   }
   return new Response("not found", { status: 404 });
 }

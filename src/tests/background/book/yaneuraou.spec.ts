@@ -1,5 +1,12 @@
 import { Readable } from "node:stream";
-import { loadYaneuraOuBook, validateBookPositionOrdering } from "@/background/book/yaneuraou.js";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { getTempPathForTesting } from "@/background/proc/env.js";
+import {
+  loadYaneuraOuBook,
+  searchYaneuraOuBookMovesOnTheFly,
+  validateBookPositionOrdering,
+} from "@/background/book/yaneuraou.js";
 
 describe("background/book/yaneuraou", () => {
   describe("loadYaneuraOuBook", () => {
@@ -91,6 +98,60 @@ describe("background/book/yaneuraou", () => {
         "9f9e 8g7g 0 32 1\n",
       ]);
       expect(await validateBookPositionOrdering(input)).toBeFalsy();
+    });
+  });
+
+  describe("searchYaneuraOuBookMovesOnTheFly", () => {
+    it("handles CRLF line endings and UTF-8 multibyte Japanese comments without offset corruption", async () => {
+      const tmpDir = path.join(getTempPathForTesting(), "yaneuraou-onthefly");
+      await fs.mkdir(tmpDir, { recursive: true });
+      const filePath = path.join(tmpDir, "crlf-japanese.db");
+      const content = [
+        "#YANEURAOU-DB2016 1.00",
+        "sfen +B3g3l/5rgk1/pB+P1ppn1p/n4spp1/1G1SP3P/K2P5/1+pS3P2/P2+l+r4/LNP6 b SNL2Pg2p 1",
+        "#日本語の定跡コメント1行目",
+        "#角換わり腰掛け銀の重要な変化",
+        "9f9e 8g7g 0 32 1",
+        "sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
+        "#初手コメント（マルチバイト文字）",
+        "7g7f 3c3d 120 40 2",
+        "2g2f 8c8d 100 38 1",
+        "",
+      ].join("\r\n");
+      await fs.writeFile(filePath, content, "utf-8");
+
+      const stat = await fs.stat(filePath);
+      const fh = await fs.open(filePath, "r");
+      try {
+        const entry1 = await searchYaneuraOuBookMovesOnTheFly(
+          "+B3g3l/5rgk1/pB+P1ppn1p/n4spp1/1G1SP3P/K2P5/1+pS3P2/P2+l+r4/LNP6 b SNL2Pg2p 1",
+          fh,
+          stat.size,
+        );
+        expect(entry1).toEqual({
+          type: "normal",
+          comment: "日本語の定跡コメント1行目\n角換わり腰掛け銀の重要な変化",
+          moves: [{ usi: "9f9e", usi2: "8g7g", score: 0, depth: 32, count: 1, comment: "" }],
+          minPly: 1,
+        });
+
+        const entry2 = await searchYaneuraOuBookMovesOnTheFly(
+          "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
+          fh,
+          stat.size,
+        );
+        expect(entry2).toEqual({
+          type: "normal",
+          comment: "初手コメント（マルチバイト文字）",
+          moves: [
+            { usi: "7g7f", usi2: "3c3d", score: 120, depth: 40, count: 2, comment: "" },
+            { usi: "2g2f", usi2: "8c8d", score: 100, depth: 38, count: 1, comment: "" },
+          ],
+          minPly: 1,
+        });
+      } finally {
+        await fh.close();
+      }
     });
   });
 });

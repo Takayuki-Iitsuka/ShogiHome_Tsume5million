@@ -1,1 +1,2 @@
-node %~dp0\dummy-usi-engine.mjs
+@echo off
+node "%~dp0dummy-usi-engine.mjs"

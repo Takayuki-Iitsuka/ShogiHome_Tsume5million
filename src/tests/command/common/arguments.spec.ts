@@ -120,10 +120,35 @@ describe("command/common/arguments", () => {
   });
 
   it("bare args", async () => {
-    process.argv = ["node", "test-command", "--", "--opt", "foo"];
+    process.argv = ["node", "test-command", "--", "--opt", "--another", "foo"];
     const parser = new ArgumentsParser("test-command", "<arg1> <arg2>");
     parser.parse();
-    expect(parser.args).toEqual(["--opt", "foo"]);
+    expect(parser.args).toEqual(["--opt", "--another", "foo"]);
+  });
+
+  it("restrictions: min/max zero boundary", async () => {
+    const exit = vi.spyOn(process, "exit").mockImplementation(neverFunc);
+    process.argv = ["node", "test-command", "--num1", "-1"];
+    const parser = new ArgumentsParser("test-command");
+    parser.number("num1", "number 1", 0, { min: 0 });
+    expect(() => parser.parse()).toThrow();
+    expect(exit).toHaveBeenCalledWith(1);
+
+    exit.mockClear();
+    process.argv = ["node", "test-command", "--num2", "1"];
+    const parser2 = new ArgumentsParser("test-command");
+    parser2.number("num2", "number 2", 0, { max: 0 });
+    expect(() => parser2.parse()).toThrow();
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it("missing option value at end", async () => {
+    const exit = vi.spyOn(process, "exit").mockImplementation(neverFunc);
+    process.argv = ["node", "test-command", "--opt1"];
+    const parser = new ArgumentsParser("test-command");
+    parser.value("opt1", "option 1", "default1");
+    expect(() => parser.parse()).toThrow();
+    expect(exit).toHaveBeenCalledWith(1);
   });
 
   it("help", async () => {

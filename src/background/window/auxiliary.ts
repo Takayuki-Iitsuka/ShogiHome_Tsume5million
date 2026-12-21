@@ -11,6 +11,9 @@ export function createAuxiliaryWindow(
   const win = new BrowserWindow({
     webPreferences: {
       preload: getPreloadPath(),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
       // NOTE: 現状、子ウィンドウではタイマーの実行が抑制されても困るケースが無いので、スロットリングは有効(デフォルト)にしておく。
       //backgroundThrottling: false,
     },
@@ -38,14 +41,12 @@ export function createAuxiliaryWindow(
       })
       .catch((e) => {
         getAppLogger().error(`failed to load dev server URL: ${e}`);
-        throw e;
       });
   } else {
     // Preview or Production
     getAppLogger().info("load app URL (%s)", name);
     win.loadURL(`app://bundle/${name}.html?${params.toString()}`).catch((e) => {
       getAppLogger().error(`failed to load app URL: ${e}`);
-      throw e;
     });
   }
   return win;

@@ -1,7 +1,7 @@
 /* eslint-disable no-console,no-restricted-imports */
 import fs from "node:fs";
 import { createInterface } from "node:readline/promises";
-import { Releases } from "../src/common/version";
+import { Releases } from "../src/common/version.js";
 import * as semver from "semver";
 
 const releaseJSON = "docs/release.json";
@@ -69,12 +69,12 @@ async function updateReleaseJSON(target: Target) {
   releases.stable = {
     version: stable,
     tag: `v${stable}`,
-    link: `https://github.com/sunfish-shogi/shogihome/releases/tag/v${stable}`,
+    link: `https://github.com/Takayuki-Iitsuka/ShogiHome_Tsume5million/releases/tag/v${stable}`,
   };
   releases.latest = {
     version: latest,
     tag: `v${latest}`,
-    link: `https://github.com/sunfish-shogi/shogihome/releases/tag/v${latest}`,
+    link: `https://github.com/Takayuki-Iitsuka/ShogiHome_Tsume5million/releases/tag/v${latest}`,
   };
   const json = JSON.stringify(releases, null, 1);
   fs.writeFileSync(releaseJSON, json);
