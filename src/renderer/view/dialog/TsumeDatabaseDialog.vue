@@ -52,12 +52,15 @@
           </div>
         </template>
 
-        <div v-else class="section notice">{{ t.tsumeFileNotFound(currentFilePath) }}</div>
+        <div v-else-if="isFileMissing" class="section notice">
+          {{ t.tsumeFileNotFound(currentFilePath) }}
+        </div>
+        <div v-else class="section notice">{{ t.tsumeFileEmpty(currentFilePath) }}</div>
       </template>
 
       <!-- 下部ボタン -->
       <div class="main-buttons">
-        <button v-if="currentSfen" data-hotkey="Enter" autofocus @click="onLoadToBoard">
+        <button :disabled="!currentSfen" data-hotkey="Enter" autofocus @click="onLoadToBoard">
           {{ t.loadToBoard }}
         </button>
         <button v-if="dataDirectory" @click="onSelectDirectory">
@@ -69,6 +72,13 @@
   </DialogFrame>
 </template>
 
+<script lang="ts">
+import type { TsumeMateCount } from "@/common/tsume";
+
+// ダイアログを閉じて再オープンした際も直前の手数を引き継ぐ。
+let lastSelectedMateNum: TsumeMateCount = 3;
+</script>
+
 <script setup lang="ts">
 import { t } from "@/common/i18n";
 import api from "@/renderer/ipc/api";
@@ -78,13 +88,13 @@ import { useErrorStore } from "@/renderer/store/error";
 import { computed, onMounted, ref, watch } from "vue";
 import DialogFrame from "./DialogFrame.vue";
 import { join as pathJoin } from "@/renderer/helpers/path";
-import { tsumeMateCounts, tsumeFileName, type TsumeMateCount } from "@/common/tsume";
+import { tsumeMateCounts, tsumeFileName } from "@/common/tsume";
 
 const store = useStore();
 const appSettings = useAppSettings();
 const errorStore = useErrorStore();
 
-const mateNum = ref<TsumeMateCount>(3);
+const mateNum = ref<TsumeMateCount>(lastSelectedMateNum);
 const dataDirectory = computed(() => appSettings.tsumeDataDirectory);
 const currentFilePath = computed(() => {
   if (!dataDirectory.value) {
@@ -98,10 +108,10 @@ const currentLineNumber = ref(0);
 const inputLineNumber = ref(1);
 const currentSfen = ref("");
 const isBuilding = ref(false);
+const isFileMissing = ref(false);
 
 // 手数の切り替えなどで複数の非同期要求が並行したとき、先に発行した要求の応答が
 // 後から届いて新しい状態を上書きしないよう、要求ごとの通し番号で新旧を判定する。
-// 特にインデックス構築は大きなファイルでは数秒かかるため取り違えが起こり得る。
 let indexRequestId = 0;
 let problemRequestId = 0;
 
@@ -117,6 +127,7 @@ watch(currentFilePath, async () => {
   currentLineNumber.value = 0;
   inputLineNumber.value = 1;
   currentSfen.value = "";
+  isFileMissing.value = false;
   if (dataDirectory.value) {
     await buildIndex();
   }
@@ -132,6 +143,7 @@ function setCurrentProblem(sfen: string, lineNum: number) {
 async function buildIndex() {
   const requestId = ++indexRequestId;
   isBuilding.value = true;
+  isFileMissing.value = false;
   lineCount.value = 0;
   try {
     const count = await api.buildTsumeIndex(currentFilePath.value);
@@ -141,7 +153,12 @@ async function buildIndex() {
     lineCount.value = count;
   } catch (e) {
     if (requestId === indexRequestId) {
-      errorStore.add(e);
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes("ENOENT")) {
+        isFileMissing.value = true;
+      } else {
+        errorStore.add(e);
+      }
     }
   } finally {
     if (requestId === indexRequestId) {
@@ -167,6 +184,7 @@ async function loadLine(lineNum: number) {
 
 const onSelectMate = (num: TsumeMateCount) => {
   mateNum.value = num;
+  lastSelectedMateNum = num;
 };
 
 const onRandom = async () => {
@@ -200,10 +218,10 @@ const onNext = async () => {
 
 const onLineNumberInput = async () => {
   // v-model.number は空入力などで数値以外（"" や NaN）になり得るため、
-  // その場合は現在の問題番号に戻して読み込みを行わない。
+  // その場合は現在の問題番号（未選択時は1）に戻して読み込みを行わない。
   const raw: unknown = inputLineNumber.value;
   if (typeof raw !== "number" || !Number.isFinite(raw)) {
-    inputLineNumber.value = currentLineNumber.value;
+    inputLineNumber.value = currentLineNumber.value || 1;
     return;
   }
   const n = Math.max(1, Math.min(lineCount.value, Math.floor(raw)));
@@ -211,18 +229,22 @@ const onLineNumberInput = async () => {
 };
 
 const onLoadToBoard = () => {
-  if (currentSfen.value) {
-    store.pasteRecord(currentSfen.value);
+  if (!currentSfen.value) {
+    return;
   }
-  onClose();
+  store.loadTsumeProblem(currentSfen.value);
 };
 
 const onSelectDirectory = async () => {
   try {
     const dir = await api.showSelectTsumeDirectoryDialog();
     if (dir) {
+      const changed = dir !== dataDirectory.value;
       await appSettings.updateAppSettings({ tsumeDataDirectory: dir });
-      await buildIndex();
+      // パスが変わった場合は watch(currentFilePath) 側で buildIndex() が走るため二重実行を避ける。
+      if (!changed) {
+        await buildIndex();
+      }
     }
   } catch (e) {
     errorStore.add(e);
@@ -230,7 +252,7 @@ const onSelectDirectory = async () => {
 };
 
 const onClose = () => {
-  store.closeTsumeDatabaseDialog();
+  store.closeModalDialog();
 };
 </script>
 

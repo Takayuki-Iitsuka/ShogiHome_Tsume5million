@@ -161,4 +161,35 @@ describe("tsumeDatabase", () => {
     }
     expect([...seen].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
   });
+
+  it("getLines は NaN・小数・負数の行番号でもクラッシュせず空文字列を返す", async () => {
+    const filePath = writeSfenFile("invalid-nums.sfen", ["one", "two"]);
+    expect(await getLines(filePath, [NaN, 1.5, -1, Infinity, 1])).toEqual(["", "", "", "", "one"]);
+  });
+
+  it("空行を含むファイルでも空行をスキップして有効行のみをインデックス化する", async () => {
+    const filePath = writeSfenFile("blank-lines.sfen", ["one", "", "  ", "two", ""], {
+      eol: "\r\n",
+    });
+    expect(await buildIndex(filePath)).toBe(2);
+    expect(await getLines(filePath, [1, 2])).toEqual(["one", "two"]);
+  });
+
+  it("ファイルが更新された場合は古いキャッシュを破棄して再構築する", async () => {
+    const filePath = writeSfenFile("updated.sfen", ["one", "two"]);
+    expect(await buildIndex(filePath)).toBe(2);
+    expect(await getLines(filePath, [2])).toEqual(["two"]);
+
+    // 内容・サイズを変更して上書きする
+    writeSfenFile("updated.sfen", ["alpha", "beta", "gamma"]);
+    expect(await buildIndex(filePath)).toBe(3);
+    expect(await getLines(filePath, [1, 3])).toEqual(["alpha", "gamma"]);
+  });
+
+  it("getRandomLines は不正な count（負数・NaN・上限超過）を拒否する", async () => {
+    const filePath = writeSfenFile("invalid-count.sfen", ["a", "b"]);
+    await expect(getRandomLines(filePath, -1)).rejects.toThrow();
+    await expect(getRandomLines(filePath, NaN)).rejects.toThrow();
+    await expect(getRandomLines(filePath, 10000)).rejects.toThrow();
+  });
 });

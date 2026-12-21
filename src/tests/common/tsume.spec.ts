@@ -25,15 +25,26 @@ describe("tsume", () => {
       expect(parts[0]).toBe("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL");
     });
 
-    it("成駒と持ち駒の駒色も反転する", () => {
+    it("成駒と持ち駒の駒色を反転し、持ち駒はUSI仕様どおり先手大文字→後手小文字の順に正規化する", () => {
       const sfen = "9/9/9/9/9/9/9/9/4+p3k w G2p 1";
       const normalized = normalizeSfen(sfen);
       const parts = normalized.split(" ");
       expect(parts[1]).toBe("b");
       // 盤面反転: 最終段が先頭段になり、升も逆順・駒色反転
       expect(parts[0]).toBe("K3+P4/9/9/9/9/9/9/9/9");
-      // 持ち駒の駒色反転
-      expect(parts[2]).toBe("g2P");
+      // 持ち駒は先手（大文字）が先、後手（小文字）が後になること
+      expect(parts[2]).toBe("2Pg");
+      expect(parts[3]).toBe("1");
+    });
+
+    it("手数省略の3フィールドSFENや連続空白も正しく正規化する", () => {
+      const sfen = "  9/9/9/9/9/9/9/9/4+p3k   w   R2g  ";
+      expect(normalizeSfen(sfen)).toBe("K3+P4/9/9/9/9/9/9/9/9 b 2Gr");
+    });
+
+    it("空文字列は空文字列のまま返す", () => {
+      expect(normalizeSfen("")).toBe("");
+      expect(normalizeSfen("   ")).toBe("");
     });
   });
 });

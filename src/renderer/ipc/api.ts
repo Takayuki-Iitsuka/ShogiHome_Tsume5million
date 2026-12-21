@@ -29,6 +29,7 @@ import { LayoutProfileList } from "@/common/settings/layout.js";
 import { BookFormat, BookImportSummary, BookLoadingOptions, BookMove } from "@/common/book.js";
 import { BookImportSettings } from "@/common/settings/book.js";
 import { ProcessArgs } from "@/common/ipc/process.js";
+import { TsumeRandomLinesResult } from "@/common/tsume.js";
 
 type AppInfo = {
   appVersion?: string;
@@ -79,10 +80,7 @@ export interface API {
   showSelectTsumeDirectoryDialog(): Promise<string>;
   buildTsumeIndex(filePath: string): Promise<number>;
   getTsumeLines(filePath: string, lineNumbers: number[]): Promise<string[]>;
-  getRandomTsumeLines(
-    filePath: string,
-    count: number,
-  ): Promise<{ sfens: string[]; lineNumbers: number[] }>;
+  getRandomTsumeLines(filePath: string, count: number): Promise<TsumeRandomLinesResult>;
 
   // Book
   showOpenBookDialog(): Promise<string>;
@@ -242,14 +240,6 @@ const api: API = {
   },
   saveBookImportSettings(settings: BookImportSettings): Promise<void> {
     return bridge.saveBookImportSettings(JSON.stringify(settings));
-  },
-
-  // 詰将棋データベース
-  async getRandomTsumeLines(
-    filePath: string,
-    count: number,
-  ): Promise<{ sfens: string[]; lineNumbers: number[] }> {
-    return JSON.parse(await bridge.getRandomTsumeLines(filePath, count));
   },
 
   // Record File
