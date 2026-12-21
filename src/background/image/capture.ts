@@ -28,7 +28,7 @@ async function exportCaptureImage(
     width: Math.floor(rect.width * zoomLevel),
     height: Math.floor(rect.height * zoomLevel),
   });
-  const win = BrowserWindow.getFocusedWindow();
+  const win = BrowserWindow.fromWebContents(webContents) ?? BrowserWindow.getFocusedWindow();
   if (!win) {
     throw new Error("Failed to open dialog by unexpected error.");
   }
@@ -44,10 +44,10 @@ async function exportCaptureImage(
   const filePath = ret.filePath;
   switch (ext) {
     case "png":
-      fs.promises.writeFile(filePath, image.toPNG());
+      await fs.promises.writeFile(filePath, image.toPNG());
       break;
     case "jpeg":
-      fs.promises.writeFile(filePath, image.toJPEG(jpegQuality));
+      await fs.promises.writeFile(filePath, image.toJPEG(jpegQuality));
       break;
   }
   return filePath;

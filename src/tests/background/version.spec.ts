@@ -1,5 +1,6 @@
 import { checkUpdates } from "@/background/version.js";
 import http from "node:http";
+import { AddressInfo } from "node:net";
 import path from "node:path";
 import fs from "node:fs";
 import { Releases, VersionStatus } from "@/common/version.js";
@@ -31,7 +32,8 @@ const server = {
   param: { stable: "", latest: "" } as MockParam,
   accessCount: 0,
   invalidCount: 0,
-  close: () => {},
+  baseURL: "",
+  close: async () => {},
 };
 
 function reset(param: MockParam) {
@@ -59,7 +61,7 @@ function reset(param: MockParam) {
   server.invalidCount = 0;
 }
 
-function setupServer() {
+async function setupServer() {
   const s = http.createServer((req, res) => {
     const releases: Releases = {
       stable: {
@@ -83,19 +85,21 @@ function setupServer() {
     res.writeHead(404);
     res.end("not found");
   });
-  s.listen(6173);
-  server.close = () => {
-    s.close();
+  await new Promise<void>((resolve) => s.listen(0, "127.0.0.1", resolve));
+  const { port } = s.address() as AddressInfo;
+  server.baseURL = `http://127.0.0.1:${port}/`;
+  server.close = async () => {
+    await new Promise<void>((resolve) => s.close(() => resolve()));
   };
 }
 
 describe("version", () => {
-  beforeAll(() => {
-    setupServer();
+  beforeAll(async () => {
+    await setupServer();
   });
 
-  afterAll(() => {
-    server.close();
+  afterAll(async () => {
+    await server.close();
   });
 
   beforeEach(() => {
@@ -120,7 +124,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.0.1");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(1);
     expect(notify.mock.calls[0][0]).toBe("安定版 v1.0.4 がリリースされました！");
     expect(notify.mock.calls[0][1]).toBe("https://link/to/stable");
@@ -145,7 +149,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.1.0");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(1);
     expect(notify.mock.calls[0][0]).toBe("最新版 v1.1.1 がリリースされました！");
     expect(notify.mock.calls[0][1]).toBe("https://link/to/latest");
@@ -170,7 +174,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.0.1");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(0);
     expect(server.accessCount).toBe(1);
     expect(server.invalidCount).toBe(0);
@@ -193,7 +197,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.2.0-alpha.1");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(0);
     expect(server.accessCount).toBe(1);
     expect(server.invalidCount).toBe(0);
@@ -215,7 +219,7 @@ describe("version", () => {
     vi.stubGlobal("process", { platform: "win32" });
     vi.setSystemTime(time23HoursAfter);
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(0);
     expect(server.accessCount).toBe(0);
     expect(server.invalidCount).toBe(0);
@@ -239,7 +243,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.1.1");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(0);
     expect(server.accessCount).toBe(1);
     expect(server.invalidCount).toBe(0);
@@ -263,7 +267,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.0.2");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(0);
     expect(server.accessCount).toBe(1);
     expect(server.invalidCount).toBe(0);
@@ -286,7 +290,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.0.4");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(1);
     expect(notify.mock.calls[0][0]).toBe("安定版 v1.1.1 がリリースされました！");
     expect(notify.mock.calls[0][1]).toBe("https://link/to/stable");
@@ -311,7 +315,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.1.1");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(1);
     expect(notify.mock.calls[0][0]).toBe("最新版 v1.2.0 がリリースされました！");
     expect(notify.mock.calls[0][1]).toBe("https://link/to/latest");
@@ -336,7 +340,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.2.0-alpha.1");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(1);
     expect(notify.mock.calls[0][0]).toBe("最新版 v1.2.0 がリリースされました！");
     expect(notify.mock.calls[0][1]).toBe("https://link/to/latest");
@@ -361,7 +365,7 @@ describe("version", () => {
     vi.setSystemTime(time25HoursAfter);
     vi.spyOn(electron, "getAppVersion").mockReturnValue("v1.1.0");
     const notify = vi.fn();
-    await checkUpdates(notify);
+    await checkUpdates(notify, { baseURL: server.baseURL });
     expect(notify.mock.calls).toHaveLength(1);
     expect(notify.mock.calls[0][0]).toBe("最新版 v1.1.1 がリリースされました！");
     expect(notify.mock.calls[0][1]).toBe("https://link/to/latest");

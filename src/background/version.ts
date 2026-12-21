@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import url from "node:url";
 import path from "node:path";
 import { Releases, VersionStatus } from "@/common/version.js";
 import { isDevelopment, isTest } from "@/background/proc/env.js";
@@ -9,7 +8,7 @@ import * as semver from "semver";
 import { t } from "@/common/i18n/index.js";
 import { getAppLogger } from "@/background/log.js";
 import { getAppVersion } from "@/background/helpers/electron.js";
-import { ghRepository, ghioDomain } from "@/common/links/github.js";
+import { forkGhRepository, forkGhioDomain } from "@/common/links/github.js";
 import { writeFileAtomic } from "./file/atomic.js";
 import { getAppPath } from "./proc/path-electron.js";
 
@@ -20,19 +19,22 @@ const minimumCheckIntervalMs = isDevelopment()
 const userDir = getAppPath("userData");
 const statusFilePath = path.join(userDir, "version.json");
 
-const baseURL =
-  isDevelopment() || isTest() ? "http://localhost:6173" : `https://${ghioDomain}/${ghRepository}/`;
+const defaultBaseURL =
+  isDevelopment() || isTest()
+    ? "http://localhost:6173/"
+    : `https://${forkGhioDomain}/${forkGhRepository}/`;
 
-function getReleaseURL() {
+function getReleaseURL(baseURL: string) {
+  const normalizedBase = baseURL.endsWith("/") ? baseURL : `${baseURL}/`;
   switch (process.platform) {
     case "win32":
-      return url.resolve(baseURL, "release-win.json");
+      return new URL("release-win.json", normalizedBase).toString();
     case "darwin":
-      return url.resolve(baseURL, "release-mac.json");
+      return new URL("release-mac.json", normalizedBase).toString();
     case "linux":
-      return url.resolve(baseURL, "release-linux.json");
+      return new URL("release-linux.json", normalizedBase).toString();
     default:
-      return url.resolve(baseURL, "release.json");
+      return new URL("release.json", normalizedBase).toString();
   }
 }
 
@@ -99,7 +101,10 @@ function suggestUpdate(
   }
 }
 
-export async function checkUpdates(notify: (message: string, url?: string) => void) {
+export async function checkUpdates(
+  notify: (message: string, url?: string) => void,
+  options?: { baseURL?: string },
+) {
   const last = await readStatus();
 
   // check new release
@@ -108,7 +113,9 @@ export async function checkUpdates(notify: (message: string, url?: string) => vo
     Date.now() - last.knownReleases.downloadedMs >= minimumCheckIntervalMs
   ) {
     getAppLogger().debug(`check new release`);
-    const releases = JSON.parse(await fetch(getReleaseURL())) as Releases;
+    const releases = JSON.parse(
+      await fetch(getReleaseURL(options?.baseURL ?? defaultBaseURL)),
+    ) as Releases;
     getAppLogger().debug(`release info fetched: ${JSON.stringify(releases)}}`);
     suggestUpdate(releases, last, notify);
     last.knownReleases = {

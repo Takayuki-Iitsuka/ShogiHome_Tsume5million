@@ -315,12 +315,24 @@ function checkSFENMarker(offset: number, buffer: Buffer): boolean {
   return true;
 }
 
-function readLineFromBuffer(buffer: Buffer, size: number, offset: number = 0): string {
+function readLineFromBuffer(
+  buffer: Buffer,
+  size: number,
+  offset: number = 0,
+): { line: string; nextOffset: number } {
   let end = offset;
   while (end < size && buffer[end] !== LF && buffer[end] !== CR) {
     end++;
   }
-  return buffer.toString("utf-8", offset, end);
+  const line = buffer.toString("utf-8", offset, end);
+  let nextOffset = end;
+  if (nextOffset < size && buffer[nextOffset] === CR) {
+    nextOffset++;
+  }
+  if (nextOffset < size && buffer[nextOffset] === LF) {
+    nextOffset++;
+  }
+  return { line, nextOffset };
 }
 
 function findSFENMarker(buffer: Buffer, size: number, isFileHead: boolean): number {
@@ -379,16 +391,16 @@ async function binarySearch(
 
     // SFEN を読み込む
     const read = await file.read(buffer, 0, bufferSize, sfenOffset);
-    const sfenLine = readLineFromBuffer(buffer, read.bytesRead);
+    const { line: sfenLine, nextOffset } = readLineFromBuffer(buffer, read.bytesRead);
     const [currentSFEN, ply] = normalizeSFEN(sfenLine);
     if (sfen === currentSFEN) {
-      return [sfenOffset + sfenLine.length + 1, ply];
+      return [sfenOffset + nextOffset, ply];
     }
 
     if (sfen < currentSFEN) {
       end = mid;
     } else {
-      begin = sfenOffset + sfenLine.length + 1;
+      begin = sfenOffset + nextOffset;
     }
   }
   return [-1, 0];
@@ -413,12 +425,9 @@ export async function searchYaneuraOuBookMovesOnTheFly(
   let comment = "";
   const moves: BookMove[] = [];
   let i = 0;
-  while (true) {
-    const moveLine = readLineFromBuffer(buffer, read.bytesRead, i);
-    i += moveLine.length + 1;
-    if (i >= read.bytesRead) {
-      break;
-    }
+  while (i < read.bytesRead) {
+    const { line: moveLine, nextOffset } = readLineFromBuffer(buffer, read.bytesRead, i);
+    i = nextOffset;
     const parsed = parseLine(moveLine);
     if (parsed.type === "comment") {
       comment = appendCommentLine(comment, parsed.comment);

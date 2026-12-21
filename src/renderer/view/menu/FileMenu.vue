@@ -76,7 +76,7 @@
           <Icon :icon="IconType.BATCH" />
           <div class="label">{{ t.batchConversion }}</div>
         </button>
-        <button v-if="isNative()" @click="onTsumeDatabase">
+        <button v-if="isNative()" :disabled="!states.tsumeDatabase" @click="onTsumeDatabase">
           <Icon :icon="IconType.QUIZ" />
           <div class="label">{{ t.tsumeDatabase }}</div>
         </button>
@@ -291,6 +291,7 @@ const states = computed(() => {
     loadRemoteFile: store.appState === AppState.NORMAL,
     share: store.appState === AppState.NORMAL,
     batchConversion: store.appState === AppState.NORMAL,
+    tsumeDatabase: store.appState === AppState.NORMAL,
     exportImage: store.appState === AppState.NORMAL,
     paste: store.appState === AppState.NORMAL,
   };

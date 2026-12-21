@@ -4,7 +4,7 @@
     "module": "ESNext",
     "strict": true,
     "jsx": "preserve",
-    "importHelpers": true,
+    "importHelpers": false,
     "moduleResolution": "Bundler",
     "skipLibCheck": true,
     "esModuleInterop": true,
@@ -15,8 +15,15 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "lib": ["esnext", "dom", "dom.iterable", "scripthost"]
+    "lib": ["esnext", "dom", "dom.iterable"]
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "scripts/**/*.ts"],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "scripts/**/*.ts",
+    "plugins/**/*.ts",
+    "vite.config.mts",
+    "vite.config-pwa.mts"
+  ],
   "exclude": ["node_modules"]
 }

@@ -1,0 +1,17 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
+scripts/dummy-usi-engine text eol=lf
+src/command/usi-csa-bridge/e2e/run text eol=lf
+src/command/usi-csa-bridge/e2e/run-all text eol=lf
+src/tests/testdata/** -text
+src/tests/testdata/book/*-crlf.db text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary
+*.wav binary
+*.mp3 binary
+*.sbk binary
+*.ybb binary
+*.bin binary

@@ -33,47 +33,51 @@ ShogiHome内にTypeScript/Electronネイティブな詰将棋DBビューアを�
 78MB × 5 ファイル = 約390MBのSFENファイルを全件メモリに読み込むのは非現実的。
 そのため、**バイトオフセットインデックス**を使用する:
 
-1. 初回アクセス時にファイルを先頭から走査してオフセットを記録（8バイト × 約100万 = 約8MB/ファイル）
-2. 以降の任意行アクセスはO(1)のファイルシークで実現
-3. インデックスはプロセスメモリにキャッシュ（アプリ再起動で再構築）
+1. 初回アクセス時にファイルを1パスで走査して空行を除く各行の先頭オフセットを記録（4GiB未満のファイルでは `Uint32Array` 4バイト × 約100万 = 約4MB/ファイル、4GiB以上は `Float64Array`）
+2. 以降の任意行アクセスはO(1)のファイルシーク（positional read）で実現
+3. インデックスは LRU 上限（5ファイル）・ファイル更新検知（`size` / `mtimeMs`）付きでプロセスメモリにキャッシュし、データフォルダ変更時に解放する
 
 ### ランダム選択
 
-リザーバーサンプリング（Algorithm R）でO(n)の1パス処理により、
-インデックスを使って任意件数をランダムに取得する。
+インデックス構築済みで総行数が既知のため、疎な `Map` を用いた**部分 Fisher-Yates シャッフル**により O(count) で重複なく任意件数をランダムに取得する。
+
+### 共通定義・SFEN 正規化
+
+`src/common/tsume.ts` に手数定数・ファイル名規約・後手番 SFEN を先手番へ180度回転・駒色反転する `normalizeSfen`（`flippedSFEN` を再利用し USI SFEN 仕様の持ち駒順序へ正規化）を集約する。
 
 ---
 
 ## 変更ファイル一覧
 
-| ファイル                                           | 種別         | 変更内容                                 |
-| -------------------------------------------------- | ------------ | ---------------------------------------- |
-| `src/common/settings/app.ts`                       | 既存修正     | `tsumeDataDirectory: string` を追加      |
-| `src/common/ipc/channel.ts`                        | 既存修正     | 詰将棋DB用IPCチャネル4つを追加           |
-| `src/common/i18n/text_template.ts`                 | 既存修正     | 詰将棋DB関連文字列の型定義を追加         |
-| `src/common/i18n/locales/ja.ts`                    | 既存修正     | 日本語テキストを追加                     |
-| `src/common/i18n/locales/en.ts`                    | 既存修正     | 英語テキストを追加                       |
-| `src/background/file/tsumeDatabase.ts`             | **新規作成** | バイトオフセットインデックス管理クラス   |
-| `src/background/window/ipc.ts`                     | 既存修正     | 詰将棋DB用IPCハンドラ4つを追加           |
-| `src/renderer/ipc/bridge.ts`                       | 既存修正     | Bridge インターフェースにメソッド追加    |
-| `src/renderer/ipc/preload.ts`                      | 既存修正     | Electron IPC 実装を追加                  |
-| `src/renderer/ipc/web.ts`                          | 既存修正     | Web版スタブを追加                        |
-| `src/renderer/store/settings.ts`                   | 既存修正     | `tsumeDataDirectory` ゲッターを追加      |
-| `src/renderer/store/index.ts`                      | 既存修正     | ダイアログ表示フラグと操作メソッドを追加 |
-| `src/renderer/view/dialog/TsumeDatabaseDialog.vue` | **新規作成** | 詰将棋DBダイアログUI                     |
-| `src/renderer/view/menu/FileMenu.vue`              | 既存修正     | 「詰将棋DB」メニュー項目を追加           |
-| `src/renderer/view/App.vue`                        | 既存修正     | ダイアログ表示条件を追加                 |
+| ファイル                                           | 種別         | 変更内容                                                                     |
+| -------------------------------------------------- | ------------ | ---------------------------------------------------------------------------- |
+| `src/common/settings/app.ts`                       | 既存修正     | `tsumeDataDirectory: string` を追加                                          |
+| `src/common/ipc/channel.ts`                        | 既存修正     | 詰将棋DB用IPCチャネル4つを追加                                               |
+| `src/common/i18n/text_template.ts`                 | 既存修正     | 詰将棋DB関連文字列の型定義を追加                                             |
+| `src/common/i18n/locales/ja.ts`                    | 既存修正     | 日本語テキストを追加                                                         |
+| `src/common/i18n/locales/en.ts`                    | 既存修正     | 英語テキストを追加                                                           |
+| `src/common/tsume.ts`                              | **新規作成** | 手数定義・ファイル名規約・SFEN正規化（`flippedSFEN` 統合）                   |
+| `src/background/file/tsumeDatabase.ts`             | **新規作成** | バイトオフセットインデックス管理モジュール（`Uint32Array` / LRU / 更新検知） |
+| `src/background/window/ipc.ts`                     | 既存修正     | 詰将棋DB用IPCハンドラ4つを追加                                               |
+| `src/renderer/ipc/bridge.ts`                       | 既存修正     | Bridge インターフェースにメソッド追加                                        |
+| `src/renderer/ipc/preload.ts`                      | 既存修正     | Electron IPC 実装を追加                                                      |
+| `src/renderer/ipc/web.ts`                          | 既存修正     | Web版スタブを追加                                                            |
+| `src/renderer/store/settings.ts`                   | 既存修正     | `tsumeDataDirectory` ゲッターを追加                                          |
+| `src/renderer/store/index.ts`                      | 既存修正     | ダイアログ表示フラグと操作メソッドを追加                                     |
+| `src/renderer/view/dialog/TsumeDatabaseDialog.vue` | **新規作成** | 詰将棋DBダイアログUI                                                         |
+| `src/renderer/view/menu/FileMenu.vue`              | 既存修正     | 「詰将棋DB」メニュー項目を追加                                               |
+| `src/renderer/view/App.vue`                        | 既存修正     | ダイアログ表示条件を追加                                                     |
 
 ---
 
 ## 追加IPCチャネル
 
-| チャネル              | 方向 | 機能                                                             |
-| --------------------- | ---- | ---------------------------------------------------------------- |
-| `openTsumeDirectory`  | R→B  | フォルダ選択ダイアログを表示し、選択パスを返す                   |
-| `buildTsumeIndex`     | R→B  | SFENファイルのバイトオフセットインデックスを構築し、総行数を返す |
-| `getTsumeLines`       | R→B  | 指定行番号のSFEN文字列リストを返す                               |
-| `getRandomTsumeLines` | R→B  | リザーバーサンプリングでランダム行のSFEN文字列を返す             |
+| チャネル              | 方向 | 機能                                                               |
+| --------------------- | ---- | ------------------------------------------------------------------ |
+| `openTsumeDirectory`  | R→B  | フォルダ選択ダイアログを表示し、選択パスを返す                     |
+| `buildTsumeIndex`     | R→B  | SFENファイルのバイトオフセットインデックスを構築し、総行数を返す   |
+| `getTsumeLines`       | R→B  | 指定行番号のSFEN文字列リストを返す                                 |
+| `getRandomTsumeLines` | R→B  | 部分 Fisher-Yates シャッフルでランダム行のSFEN文字列と行番号を返す |
 
 ---
 

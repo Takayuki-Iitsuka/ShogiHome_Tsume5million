@@ -151,7 +151,6 @@ app.whenReady().then(() => {
     // Install Vue DevTools
     installElectronDevTools().catch((e) => {
       getAppLogger().error(`failed to install Vue.js devtools: ${e}`);
-      throw e;
     });
   }
 

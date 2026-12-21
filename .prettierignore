@@ -10,3 +10,4 @@ coverage
 .gitignore
 LICENSE.md
 src/tests/testdata
+.commandcode

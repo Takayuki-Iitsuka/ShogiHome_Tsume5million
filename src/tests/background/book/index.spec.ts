@@ -408,7 +408,9 @@ describe("background/book", () => {
       await openBook(defaultBookSession, "src/tests/testdata/book/yaneuraou.db");
       await saveBook(defaultBookSession, copyFilePath);
       const output = fs.readFileSync(copyFilePath, "utf-8");
-      const expected = fs.readFileSync("src/tests/testdata/book/yaneuraou-copy.db", "utf-8");
+      const expected = fs
+        .readFileSync("src/tests/testdata/book/yaneuraou-copy.db", "utf-8")
+        .replace(/\r?\n/g, "\r\n");
       expect(output).toBe(expected);
     });
 
@@ -760,7 +762,9 @@ describe("background/book", () => {
       const mergeFilePath = path.join(tmpdir, "merge.db");
       await saveBook(defaultBookSession, mergeFilePath);
       const output = fs.readFileSync(mergeFilePath, "utf-8");
-      const expected = fs.readFileSync("src/tests/testdata/book/yaneuraou-merge.db", "utf-8");
+      const expected = fs
+        .readFileSync("src/tests/testdata/book/yaneuraou-merge.db", "utf-8")
+        .replace(/\r?\n/g, "\r\n");
       expect(output).toBe(expected);
 
       // 2回目の書き込みを検査する
@@ -969,7 +973,9 @@ describe("background/book", () => {
       const outPath = path.join(tmpdir, "export-yane-otf-same.db");
       await exportBook(defaultBookSession, outPath, "yane2016");
 
-      const expected = fs.readFileSync("src/tests/testdata/book/yaneuraou-copy.db", "utf-8");
+      const expected = fs
+        .readFileSync("src/tests/testdata/book/yaneuraou-copy.db", "utf-8")
+        .replace(/\r?\n/g, "\r\n");
       expect(fs.readFileSync(outPath, "utf-8")).toBe(expected);
     });
 

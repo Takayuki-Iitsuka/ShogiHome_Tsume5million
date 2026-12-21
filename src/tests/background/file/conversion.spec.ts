@@ -439,10 +439,12 @@ describe("conversion", () => {
       expectedFileNames.map((f) => path.join(destinationFullPath, f)),
     );
     for (const fileName of expectedFileNames) {
-      const expected = fs.readFileSync(
-        path.join("src/tests/testdata/conversion/output/sfen-to-ki2", fileName),
-        "utf-8",
-      );
+      const expected = fs
+        .readFileSync(
+          path.join("src/tests/testdata/conversion/output/sfen-to-ki2", fileName),
+          "utf-8",
+        )
+        .replace(/\r?\n/g, "\r\n");
       const actual = fs.readFileSync(path.join(destinationFullPath, fileName), "utf-8");
       expect(actual).toStrictEqual(expected);
     }

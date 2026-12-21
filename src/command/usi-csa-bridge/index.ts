@@ -100,7 +100,8 @@ import { Clock } from "@/renderer/game/clock";
 import { RecordManager } from "@/renderer/record/manager";
 import { CSAGameManager, loginRetryIntervalSeconds } from "@/renderer/game/csa";
 import { defaultPlayerBuilder } from "@/renderer/players/builder";
-import { getAppLogger } from "@/background/log";
+import { getAppLogger, shutdownLoggers } from "@/background/log";
+import { quitAll as usiQuitAll } from "@/background/usi/index";
 import { generateRecordFileName } from "@/renderer/helpers/path";
 import { RecordFileFormat } from "@/common/file/record";
 import { ordinal } from "@/common/helpers/string";
@@ -129,6 +130,13 @@ async function main() {
     } else {
       cliSettings = YAML.parse(fs.readFileSync(configFilePath, "utf-8")) as CSAGameSettingsForCLI;
     }
+  }
+
+  // 設定ファイルの基本構造を確認します。
+  if (!cliSettings || typeof cliSettings !== "object" || !cliSettings.server || !cliSettings.usi) {
+    getAppLogger().error("Invalid config file format: 'server' and 'usi' fields are required.");
+    shutdownLoggers();
+    process.exit(1);
   }
 
   // コマンドライン引数で指定された値で設定を上書きします。
@@ -169,6 +177,20 @@ async function main() {
     timeoutSeconds: engineTimeout(),
   });
 
+  const pendingSaveTasks = new Set<Promise<void>>();
+
+  const handleSignal = (signal: NodeJS.Signals) => {
+    getAppLogger().info(`received ${signal}, shutting down...`);
+    gameManager.stop();
+    usiQuitAll();
+    Promise.allSettled([...pendingSaveTasks]).finally(() => {
+      shutdownLoggers();
+      process.exit(0);
+    });
+  };
+  process.once("SIGINT", handleSignal);
+  process.once("SIGTERM", handleSignal);
+
   gameManager
     .on("gameNext", onGameNext)
     .on("newGame", onNewGame)
@@ -188,7 +210,10 @@ async function main() {
   }
 
   function onClosed() {
-    getAppLogger().info("completed. will exit after some seconds...");
+    getAppLogger().info("completed. will exit after pending tasks finish...");
+    Promise.allSettled([...pendingSaveTasks]).finally(() => {
+      shutdownLoggers();
+    });
   }
 
   const returnCode = returnCodeName() === "CRLF" ? "\r\n" : "\n";
@@ -202,7 +227,7 @@ async function main() {
       extension: recordFileFormat() || cliSettings.recordFileFormat || RecordFileFormat.KIF,
     });
     const filePath = path.join(dir, fileName);
-    fs.promises
+    const task = fs.promises
       .mkdir(dir, { recursive: true })
       .then(() => {
         const result = recordManager.exportRecordAsBuffer(filePath, {
@@ -220,7 +245,11 @@ async function main() {
       })
       .catch((e) => {
         getAppLogger().error(e);
+      })
+      .finally(() => {
+        pendingSaveTasks.delete(task);
       });
+    pendingSaveTasks.add(task);
   }
 
   function onLoginRetry() {
@@ -233,6 +262,7 @@ async function main() {
 
   function onFatalError(e: unknown) {
     getAppLogger().error(e);
+    shutdownLoggers();
     process.exit(1);
   }
 }

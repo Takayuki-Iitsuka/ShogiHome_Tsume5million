@@ -512,6 +512,15 @@ describe("store/index", () => {
     expect(store.appState).toBe(AppState.NORMAL);
   });
 
+  it("startResearch/missingEngineDoesNotLeakBusy", () => {
+    const store = createStore();
+    store.showResearchDialog();
+    store.startResearch({ ...researchSettings, usi: undefined });
+    expect(useBusyState().isBusy).toBeFalsy();
+    expect(useErrorStore().hasError).toBeTruthy();
+    useErrorStore().clear();
+  });
+
   it("startAnalysis/success", async () => {
     mockAPI.saveAnalysisSettings.mockResolvedValue();
     mockAnalysisManager.prototype.start.mockResolvedValue();
@@ -549,6 +558,24 @@ describe("store/index", () => {
     expect(mockAPI.saveMateSearchSettings).toBeCalledWith(mateSearchSettings);
     expect(mockMateSearchManager.prototype.start).toBeCalledTimes(1);
     expect(mockMateSearchManager.prototype.start.mock.calls[0][0]).toBe(mateSearchSettings);
+  });
+
+  it("startMateSearch/missingEngineDoesNotLeakBusy", () => {
+    const store = createStore();
+    store.showMateSearchDialog();
+    store.startMateSearch({ ...mateSearchSettings, usi: undefined });
+    expect(useBusyState().isBusy).toBeFalsy();
+    expect(useErrorStore().hasError).toBeTruthy();
+    useErrorStore().clear();
+  });
+
+  it("tsumeDatabaseDialog/loadTsumeProblem", () => {
+    const store = createStore();
+    store.showTsumeDatabaseDialog();
+    expect(store.appState).toBe(AppState.TSUME_DATABASE_DIALOG);
+    store.loadTsumeProblem("7n1/6gk1/6gpN/9/9/6b1P/9/9/9 b 2R2Gb4s2n4l16p 1");
+    expect(store.appState).toBe(AppState.NORMAL);
+    expect(store.record.position.sfen).toBe("7n1/6gk1/6gpN/9/9/6b1P/9/9/9 b 2R2Gb4s2n4l16p 1");
   });
 
   it("doMove", () => {

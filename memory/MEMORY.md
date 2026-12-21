@@ -2,8 +2,6 @@
 
 ## Translation Policy
 
-- `ja.ts` and `en.ts` are maintained by the developer.
-- `zh_tw.ts` (Traditional Chinese) and `vi.ts` (Vietnamese) are maintained by **human translators**, not machine translation.
-- During feature development, new strings are written in Japanese with `// TODO: Translate` in non-ja/non-en locale files.
-- AI tools must NOT auto-translate or suggest translations for `zh_tw.ts` / `vi.ts`.
-- Policy is documented in: `.claude/CLAUDE.md`, `.coderabbit.yaml`, and at the top of each locale file.
+- Supported locales are Japanese (`src/common/i18n/locales/ja.ts`) and English (`src/common/i18n/locales/en.ts`), both maintained by the developer.
+- Traditional Chinese (`zh_tw.ts`) and Vietnamese (`vi.ts`) locale files were removed in this fork.
+- Policy is documented in `.claude/CLAUDE.md` and `.coderabbit.yaml`.

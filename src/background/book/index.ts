@@ -23,7 +23,6 @@ import {
   RecordFileFormat,
 } from "@/common/file/record.js";
 import { TextDecodingRule } from "@/common/settings/app.js";
-import { loadAppSettings } from "@/background/settings.js";
 import {
   Color,
   getBlackPlayerName,
@@ -598,7 +597,9 @@ export function clearBook(session: number, format?: BookFormat): void {
   }
   if (book.type === "on-the-fly" && book.format !== "sbk") {
     if ("file" in book) {
-      book.file.close();
+      book.file.close().catch((e) => {
+        getAppLogger().warn("failed to close book file handle: %s", e);
+      });
     }
   }
   bookFiles.set(session, emptyBook(format));
@@ -769,12 +770,11 @@ export async function importBookMoves(
   session: number,
   settings: BookImportSettings,
   onProgress?: (progress: number) => void,
+  textDecodingRule: TextDecodingRule = TextDecodingRule.AUTO_DETECT,
 ): Promise<BookImportSummary> {
   getAppLogger().info("Importing book moves: %s", JSON.stringify(settings));
 
   const book = getBook(session);
-
-  const appSettings = await loadAppSettings();
 
   let paths: string[];
   switch (settings.sourceType) {
@@ -946,7 +946,7 @@ export async function importBookMoves(
     }
 
     const record = importRecordFromBuffer(sourceData, format, {
-      autoDetect: appSettings.textDecodingRule === TextDecodingRule.AUTO_DETECT,
+      autoDetect: textDecodingRule === TextDecodingRule.AUTO_DETECT,
     });
     if (record instanceof Error) {
       getAppLogger().debug("Failed to import book moves from: %s: %s", path, record);

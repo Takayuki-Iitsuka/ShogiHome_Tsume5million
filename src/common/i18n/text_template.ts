@@ -816,4 +816,11 @@ export type Texts = {
   problemNumber: string;
   mateN(n: number): string;
   tsumeFileNotFound(path: string): string;
+  tsumeFileEmpty(path: string): string;
+  mateSearchTimedOut: string;
+  binomialTest: string;
+  cannotCancelCSAGameBecauseGameStarted: string;
+  analysisFinished: string;
+  confirmationCancelledBecauseOtherOperationPerformed: string;
+  failedToLoadRecord: string;
 };

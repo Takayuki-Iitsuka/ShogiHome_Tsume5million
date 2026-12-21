@@ -7,25 +7,33 @@ import prettierConfig from "eslint-config-prettier";
 import pluginVue from "eslint-plugin-vue";
 import { defineConfigWithVueTs, vueTsConfigs } from "@vue/eslint-config-typescript";
 import vuePrettierConfig from "@vue/eslint-config-prettier";
-import importPlugin from "eslint-plugin-import";
+import { importX, createNodeResolver } from "eslint-plugin-import-x";
+import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 
 export default defineConfigWithVueTs([
   {
-    ignores: ["docs/webapp/**", "docs/webapp-dev/**", "dist/**", "dev-dist/**", "coverage/**"],
+    ignores: [
+      "docs/webapp/**",
+      "docs/webapp-dev/**",
+      "dist/**",
+      "dev-dist/**",
+      "coverage/**",
+      ".commandcode/**",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...pluginVue.configs["flat/recommended"],
   vueTsConfigs.recommended,
-  importPlugin.flatConfigs.recommended,
+  importX.flatConfigs.recommended,
   {
     files: ["**/*.{ts,mts,cts,tsx,vue}"],
-    ...importPlugin.flatConfigs.typescript,
+    ...importX.flatConfigs.typescript,
   },
   {
     files: ["eslint.config.*"],
     rules: {
-      "import/no-unresolved": "off",
+      "import-x/no-unresolved": "off",
     },
   },
   {
@@ -42,8 +50,8 @@ export default defineConfigWithVueTs([
       "no-restricted-imports": ["error", { patterns: ["../"] }],
       "no-irregular-whitespace": "off",
       "vue/multi-word-component-names": "off",
-      "import/no-cycle": "error",
-      "import/no-restricted-paths": [
+      "import-x/no-cycle": "error",
+      "import-x/no-restricted-paths": [
         "error",
         {
           zones: [
@@ -68,11 +76,9 @@ export default defineConfigWithVueTs([
       ],
     },
     settings: {
-      "import/resolver": {
-        typescript: true, // require eslint-import-resolver-typescript
-      },
-      "import/ignore": ["node_modules"],
-      "import/core-modules": ["typescript-eslint"],
+      "import-x/resolver-next": [createTypeScriptImportResolver(), createNodeResolver()],
+      "import-x/ignore": ["node_modules"],
+      "import-x/core-modules": ["typescript-eslint"],
     },
   },
   prettierConfig,

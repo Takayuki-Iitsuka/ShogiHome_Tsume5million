@@ -1,6 +1,6 @@
 import os from "node:os";
 import { exec } from "node:child_process";
-import { MachineSpec, OSState } from "@/common/advanced/monitor";
+import { MachineSpec, OSState } from "@/common/advanced/monitor.js";
 
 // Cache the PowerShell Promise so the command runs at most once across concurrent callers.
 let powershellPromise: Promise<number> | undefined = undefined;
@@ -23,7 +23,7 @@ function getPowershellLogicalProcessorCount(): Promise<number> {
   if (powershellPromise === undefined) {
     powershellPromise = new Promise<number>((resolve) => {
       exec(
-        'powershell -Command "(Get-CimInstance Win32_Processor).NumberOfLogicalProcessors | Measure-Object -Sum | Select-Object -ExpandProperty Sum"',
+        'powershell.exe -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_Processor).NumberOfLogicalProcessors | Measure-Object -Sum | Select-Object -ExpandProperty Sum"',
         { timeout: 10000, windowsHide: true },
         (error, stdout) => {
           if (error) {
@@ -40,13 +40,28 @@ function getPowershellLogicalProcessorCount(): Promise<number> {
 }
 
 /**
+ * Windows の1プロセッサグループ上限（64論理プロセッサ）未満の環境では
+ * os.availableParallelism() / NUMBER_OF_PROCESSORS で正確な論理コア数が即座に得られるため、
+ * 高コストな PowerShell / WMI 起動を省略する。
+ */
+function needsMultiGroupProcessorQuery(): boolean {
+  const envCount = getEnvLogicalProcessorCount();
+  const osCount = os.availableParallelism();
+  return envCount >= 64 || osCount >= 64;
+}
+
+/**
  * On Windows, os.cpus() and os.availableParallelism() are limited to the current
  * processor group (~64 threads). Combine NUMBER_OF_PROCESSORS (fast) and
  * PowerShell Get-CimInstance (accurate across all groups), taking the larger value.
  * Returns 0 only if both sources fail, so the caller can fall back to os.availableParallelism().
  */
 async function getWindowsLogicalProcessorCount(): Promise<number> {
-  return Math.max(getEnvLogicalProcessorCount(), await getPowershellLogicalProcessorCount());
+  const envCount = getEnvLogicalProcessorCount();
+  if (!needsMultiGroupProcessorQuery()) {
+    return envCount;
+  }
+  return Math.max(envCount, await getPowershellLogicalProcessorCount());
 }
 
 /**
@@ -55,7 +70,7 @@ async function getWindowsLogicalProcessorCount(): Promise<number> {
  * Safe to call on non-Windows platforms — it does nothing in that case.
  */
 export function prefetchWindowsLogicalProcessorCount(): void {
-  if (process.platform === "win32") {
+  if (process.platform === "win32" && needsMultiGroupProcessorQuery()) {
     getPowershellLogicalProcessorCount();
   }
 }

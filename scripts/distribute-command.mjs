@@ -1,9 +1,13 @@
 /* eslint-disable no-console */
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import depcheck from "depcheck";
 
 const name = process.argv[2];
+if (!name) {
+  console.error("Usage: node scripts/distribute-command.mjs <command-name>");
+  process.exit(1);
+}
 
 const packageJsonFileName = "package.json";
 const srcDir = path.join("src/command", name);
@@ -21,7 +25,7 @@ const commonPackageJson = JSON.parse(fs.readFileSync(packageJsonFileName, "utf8"
 const packageJson = {
   name,
   version: commonPackageJson.version,
-  description: `command line tool derived from ShogiHome(https://github.com/sunfish-shogi/shogihome)`,
+  description: `command line tool derived from ShogiHome Tsume5million (https://github.com/Takayuki-Iitsuka/ShogiHome_Tsume5million)`,
   author: commonPackageJson.author,
   license: commonPackageJson.license,
   private: false,
@@ -31,25 +35,25 @@ const packageJson = {
   publishConfig: {
     access: "public",
   },
-  homepage: `https://github.com/sunfish-shogi/shogihome/blob/main/src/command/${name}#readme`,
+  homepage: `https://github.com/Takayuki-Iitsuka/ShogiHome_Tsume5million/blob/main/src/command/${name}#readme`,
   type: "commonjs",
   main: "index.js",
   bin: {
-    cli: "index.js",
+    [name]: "index.js",
   },
   files: ["LICENSE", "README.md", "index.js", "package.json"],
   scripts: {},
   dependencies: commonPackageJson.dependencies,
   devDependencies: {},
 };
-depcheck(distDir, {
+
+const result = await depcheck(distDir, {
   package: packageJson,
-}).then((result) => {
-  packageJson.dependencies = Object.fromEntries(
-    Object.entries(packageJson.dependencies).filter(([key]) => !result.dependencies.includes(key)),
-  );
-  fs.writeFileSync(outputFilePath, JSON.stringify(packageJson, null, 2), "utf8");
 });
+packageJson.dependencies = Object.fromEntries(
+  Object.entries(packageJson.dependencies).filter(([key]) => !result.dependencies.includes(key)),
+);
+fs.writeFileSync(outputFilePath, JSON.stringify(packageJson, null, 2), "utf8");
 
 fs.copyFileSync(readmeSrcFilePath, readmeDistFilePath);
 fs.copyFileSync(licenseSrcFilePath, licenseDistFilePath);
@@ -58,10 +62,10 @@ if (fs.existsSync(e2eSrcDir)) {
   fs.cpSync(e2eSrcDir, e2eDistDir, { recursive: true });
 }
 
-// Check if 'electron' is found in the program file
+// Check if 'electron' package import/require is found in the bundled program file
 const program = fs.readFileSync(programFilePath, "utf-8");
-const electronPattern = /\belectron\b/;
-if (electronPattern.test(program)) {
-  console.error(`❌ 'electron' (as a word) is found in ${programFilePath}`);
+const electronRequirePattern = /require\(\s*["']electron["']\s*\)|from\s+["']electron["']/;
+if (electronRequirePattern.test(program)) {
+  console.error(`❌ 'electron' import/require is found in ${programFilePath}`);
   process.exit(1);
 }

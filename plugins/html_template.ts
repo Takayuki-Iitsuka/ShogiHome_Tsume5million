@@ -1,15 +1,21 @@
 import { Plugin } from "vite";
 
-export function htmlTemplate(map: { [key: string]: string }): Plugin {
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function htmlTemplate(map: Record<string, string>): Plugin {
   return {
     name: "html-template",
     transformIndexHtml: {
       order: "pre",
-      handler: (html: string): string => {
-        for (const key in map) {
-          html = html.replace(new RegExp(`<% *${key} *%>`, "g"), map[key]);
+      handler(html: string): string {
+        let result = html;
+        for (const [key, value] of Object.entries(map)) {
+          const regex = new RegExp(`<% *${escapeRegExp(key)} *%>`, "g");
+          result = result.replace(regex, () => value);
         }
-        return html;
+        return result;
       },
     },
   };

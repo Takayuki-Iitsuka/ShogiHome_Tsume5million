@@ -137,7 +137,7 @@
           <span>CPU Usage: {{ cpuUsage.toFixed(1) }}%</span>
           <span>
             Memory Free: {{ memoryFree.toFixed(2) }}GiB
-            <span v-if="memoryUsage !== null">({{ memoryUsage.toFixed(1) }}%)</span>
+            <span v-if="memoryFreeRatio !== null">({{ memoryFreeRatio.toFixed(1) }}%)</span>
           </span>
         </div>
       </div>
@@ -210,7 +210,7 @@ onBeforeUnmount(() => {
 });
 
 const memoryFree = computed(() => states.value.os.memoryFree / 1024 ** 2);
-const memoryUsage = computed(() =>
+const memoryFreeRatio = computed(() =>
   states.value.os.memoryTotal
     ? (states.value.os.memoryFree / states.value.os.memoryTotal) * 100
     : null,

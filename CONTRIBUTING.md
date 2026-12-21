@@ -71,12 +71,12 @@ Issue や Pull Request において自身のアイデアや実装が採用され
 
 レビューを受けて勉強することを目的に Pull Request を作成したり、OSS へコントリビュートしたという実績を手っ取り早く作るために質の悪い Pull Request を作ることはやめてください。
 
-## TypeScript 7.0 移行中の開発ルール
+## TypeScript 移行中の開発ルール
 
-2026年（皇紀2686年・令和8年）7月以降、この fork では TypeScript 7.0 への移行準備を進めます。
-TypeScript 7.0 stable 版が公開されるまでは、`typescript@next` または release candidate による検証結果を参考情報として扱い、production 依存には固定しません。
+2026年（皇紀2686年・令和8年）12月時点で、本リポジトリは `typescript@^6.0.3`・ESLint 10（`eslint-plugin-import-x`）・Vitest 5・Electron 45 を採用しています。
+ネイティブバイナリ版 TypeScript 7.x への移行は、`typescript-eslint`・`vue-tsc`・`ts-loader` の全エコシステムが正式対応した段階で実施します。
 
-TypeScript 関連の Pull Request では、TypeScript 本体だけでなく `vue-tsc`、`typescript-eslint`、`@typescript-eslint/*`、`@vue/eslint-config-typescript` の互換性を確認してください。
+TypeScript 関連の Pull Request では、TypeScript 本体だけでなく `vue-tsc`、`typescript-eslint`、`@vue/eslint-config-typescript`、`eslint-plugin-import-x` の互換性を確認してください。
 renderer は Vite の `moduleResolution: "Bundler"` を基準にし、Electron background / preload / command 側の module 設定は破壊的変更を避けて段階的に検証します。
 
 最低限、以下のコマンドが通ることを確認してください。

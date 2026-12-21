@@ -7,6 +7,7 @@ import { RecordFileFormat } from "@/common/file/record";
 import { CSAGameResult, CSASpecialMove } from "@/common/game/csa.js";
 import { GameResult } from "@/common/game/result.js";
 import { LogLevel, LogType } from "@/common/log.js";
+import { TsumeRandomLinesResult } from "@/common/tsume.js";
 
 export interface Bridge {
   // Core
@@ -60,7 +61,7 @@ export interface Bridge {
   showSelectTsumeDirectoryDialog(): Promise<string>;
   buildTsumeIndex(filePath: string): Promise<number>;
   getTsumeLines(filePath: string, lineNumbers: number[]): Promise<string[]>;
-  getRandomTsumeLines(filePath: string, count: number): Promise<string>;
+  getRandomTsumeLines(filePath: string, count: number): Promise<TsumeRandomLinesResult>;
 
   // Book
   showOpenBookDialog(): Promise<string>;

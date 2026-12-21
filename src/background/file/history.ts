@@ -132,6 +132,14 @@ export function saveBackup(kif: string): Promise<void> {
 }
 
 export async function loadBackup(fileName: string): Promise<string> {
-  const filePath = path.join(backupDir, fileName);
+  if (!fileName || path.basename(fileName) !== fileName || fileName === "." || fileName === "..") {
+    throw new Error(`Invalid backup file name: ${fileName}`);
+  }
+  const resolvedBackupDir = path.resolve(backupDir);
+  const filePath = path.resolve(resolvedBackupDir, fileName);
+  const rel = path.relative(resolvedBackupDir, filePath);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new Error(`Invalid backup file path: ${fileName}`);
+  }
   return await fs.readFile(filePath, "utf8");
 }

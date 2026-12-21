@@ -1,8 +1,8 @@
-/// <reference types="vitest" />
+/// <reference types="vitest/config" />
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { htmlTemplate } from "./plugins/html_template";
+import { htmlTemplate } from "./plugins/html_template.js";
 
 const appVersion = process.env.npm_package_version || "0.0.0";
 const buildEnv = process.env.CI === "true" ? "ci" : "local";
@@ -42,8 +42,25 @@ export default defineConfig({
   test: {
     dir: "./src/tests",
     globals: true,
-    environment: "jsdom",
     setupFiles: ["./src/tests/setup.ts"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          environment: "node",
+          include: ["background/**/*.spec.ts", "common/**/*.spec.ts", "command/**/*.spec.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "renderer",
+          environment: "jsdom",
+          include: ["renderer/**/*.spec.ts"],
+        },
+      },
+    ],
     coverage: {
       exclude: [
         "docs",

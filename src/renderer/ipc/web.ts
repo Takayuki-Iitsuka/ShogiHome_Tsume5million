@@ -262,7 +262,7 @@ export const webAPI: Bridge = {
   async getTsumeLines(): Promise<string[]> {
     throw new Error(t.thisFeatureNotAvailableOnWebApp);
   },
-  async getRandomTsumeLines(): Promise<string> {
+  async getRandomTsumeLines() {
     throw new Error(t.thisFeatureNotAvailableOnWebApp);
   },
 

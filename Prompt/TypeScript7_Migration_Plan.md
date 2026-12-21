@@ -106,6 +106,11 @@ Bun を正式採用する条件は以下をすべて満たすこと。
 - `npx vitest run` / `bun run test`: 失敗。失敗内容は npm と Bun で同等で、既知要因は CRLF / LF 改行差分、`file:///...` asset path、`release-win.json` 404。
 - `npm outdated --depth=0`: 残りは TypeScript 6.x、ESLint 10、Archiver 8、Concurrently 10 などの major update のみ。
 
+## 2026年12月時点の到達状況（追記）
+
+- **`typescript@^6.0.3` へ更新完了**: `typescript@7.1.2`（ネイティブバイナリ版）は従来の JS Compiler API (`lib/typescript.js`) を廃止しており、現行最新の `typescript-eslint@8.76.0`（`peerDependencies: typescript >=4.8.4 <6.1.0`）と非互換であるため、全ツールチェーン（`typescript-eslint`, `vue-tsc`, `ts-loader`, `tsc-alias`）が公式対応している最新ブリッジメジャー版 `typescript@^6.0.3` へ移行済み。
+- **保留していた主要メジャー更新をすべて実施完了**: ESLint 10（`eslint-plugin-import-x` へ移行）、Vitest 5（node/jsdom プロジェクト分離・新ベンチマーク API 移行）、jsdom 31、Electron 45、Vite 8.4.5、vite-plugin-pwa 2、Jimp 2、@github/hotkey 5、electron-context-menu 5、Archiver 8、Concurrently 10 へ更新し、Critical/High 脆弱性ゼロおよび全テスト通過を達成。
+
 ## 変更しないもの
 
 - 詰将棋DBのデータ仕様。

@@ -12,11 +12,16 @@ export class ChildProcess {
     const options = {
       cwd: path.dirname(cmd),
     };
-    if (isWin && (cmd.endsWith(".bat") || cmd.endsWith(".cmd"))) {
+    if (isWin && /\.(bat|cmd)$/i.test(cmd)) {
       this.handle = spawn("cmd.exe", ["/c", cmd], options);
     } else {
       this.handle = spawn(cmd, options);
     }
+    // エンジン強制終了直後の stdin 書込による EPIPE 未捕捉例外と、stderr パイプ詰まりを防止する。
+    this.handle.stdin.on("error", () => {
+      /* ignore broken pipe on process exit */
+    });
+    this.handle.stderr.resume();
     this.handle.on("close", this.onClose.bind(this));
   }
 
@@ -50,7 +55,9 @@ export class ChildProcess {
   }
 
   send(line: string): void {
-    this.handle.stdin.write(line + "\n");
+    if (!this.handle.stdin.destroyed && this.handle.stdin.writable) {
+      this.handle.stdin.write(line + "\n");
+    }
   }
 
   kill(): void {

@@ -140,7 +140,7 @@ const api: Bridge = {
     ipcRenderer.send(Background.ADD_RECORD_FILE_HISTORY, path);
   },
   async clearRecordFileHistory(): Promise<void> {
-    ipcRenderer.invoke(Background.CLEAR_RECORD_FILE_HISTORY);
+    await ipcRenderer.invoke(Background.CLEAR_RECORD_FILE_HISTORY);
   },
   async saveRecordFileBackup(kif: string): Promise<void> {
     await ipcRenderer.invoke(Background.SAVE_RECORD_FILE_BACKUP, kif);
@@ -161,7 +161,7 @@ const api: Bridge = {
   async getTsumeLines(filePath: string, lineNumbers: number[]): Promise<string[]> {
     return await ipcRenderer.invoke(Background.GET_TSUME_LINES, filePath, lineNumbers);
   },
-  async getRandomTsumeLines(filePath: string, count: number): Promise<string> {
+  async getRandomTsumeLines(filePath: string, count: number) {
     return await ipcRenderer.invoke(Background.GET_RANDOM_TSUME_LINES, filePath, count);
   },
 
