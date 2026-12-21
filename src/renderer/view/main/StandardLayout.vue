@@ -4,7 +4,6 @@
       class="main-frame"
       horizontal
       :maximize-panes="false"
-      :dbl-click-splitter="false"
       @resize="onResizeMain"
       @resized="onResizedMain"
     >
@@ -68,9 +67,7 @@
         <Splitpanes
           v-else
           class="bottom-frame"
-          vertical
           :maximize-panes="false"
-          :dbl-click-splitter="false"
           @resize="onResizeBottom"
           @resized="onResizedBottom"
         >

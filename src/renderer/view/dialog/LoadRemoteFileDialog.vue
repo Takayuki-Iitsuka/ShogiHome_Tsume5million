@@ -300,32 +300,40 @@ function onCancel() {
   store.closeModalDialog();
 }
 
-busyState.retain();
+const initialized = ref(false);
+
+watch(tab, (newTab) => {
+  if (initialized.value) {
+    onUpdateTab(newTab);
+  }
+});
+watch(wcscEdition, () => {
+  if (initialized.value) {
+    updateWCSCGameList();
+  }
+});
+
 onMounted(async () => {
+  busyState.retain();
   try {
     tab.value = (localStorage.getItem(localStorageLastTabKey) || tab.value) as Tab;
     url.value = localStorage.getItem(localStorageLastURLKey) || url.value;
-    //floodgatePlayerName.value =
-    //  localStorage.getItem(localStorageLastFloodgatePlayerNameKey) || floodgatePlayerName.value;
-    //floodgateMinRate.value =
-    //  Number(localStorage.getItem(localStorageLastFloodgateMinRateKey)) || floodgateMinRate.value;
     wcscEdition.value = localStorage.getItem(localStorageLastWCSCEditionKey) || wcscEdition.value;
     wcscSearchWord.value =
       localStorage.getItem(localStorageLastWCSCSearchWordKey) || wcscSearchWord.value;
     if (tab.value === Tab.Floodgate) {
       tab.value = Tab.URL; // Floodgate tab is deprecated
     }
-    if (!isNative()) {
-      return;
-    }
-    const copied = (await navigator.clipboard.readText()).trim();
-    if (copied && /^https?:\/\//.test(copied)) {
-      url.value = copied;
+    if (isNative()) {
+      const copied = (await navigator.clipboard.readText()).trim();
+      if (copied && /^https?:\/\//.test(copied)) {
+        url.value = copied;
+      }
     }
   } finally {
     busyState.release();
-    watch(tab, onUpdateTab, { immediate: true });
-    watch(wcscEdition, updateWCSCGameList);
+    initialized.value = true;
+    onUpdateTab(tab.value);
   }
 });
 </script>

@@ -3,7 +3,8 @@ import { en } from "./locales/en.js";
 import { ja } from "./locales/ja.js";
 import { Texts } from "./text_template.js";
 
-export const t = ja;
+// 元辞書オブジェクト（ja）自体を破壊しないよう、シャローコピーをエクスポートする。
+export const t: Texts = { ...ja };
 
 function getTranslationTable(language: Language): Texts {
   switch (language) {
@@ -17,8 +18,5 @@ function getTranslationTable(language: Language): Texts {
 }
 
 export function setLanguage(lang: Language) {
-  Object.entries(getTranslationTable(lang)).forEach(([key, value]) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (t as any)[key] = value;
-  });
+  Object.assign(t, getTranslationTable(lang));
 }

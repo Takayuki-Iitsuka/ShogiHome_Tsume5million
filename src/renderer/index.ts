@@ -23,18 +23,14 @@ import { LogLevel } from "@/common/log.js";
 import { useAppSettings } from "./store/settings.js";
 import { setLanguage, t } from "@/common/i18n/index.js";
 import { default as dayjs } from "dayjs";
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import * as _en from "dayjs/locale/en";
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import * as _ja from "dayjs/locale/ja";
+import "dayjs/locale/en";
+import "dayjs/locale/ja";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { useErrorStore } from "@/renderer/store/error.js";
 
 api.log(LogLevel.INFO, `start renderer process: APP_VERSION=${appInfo.appVersion}`);
 
 // setup libraries
-import("dayjs/locale/en");
-import("dayjs/locale/ja");
 dayjs.extend(relativeTime);
 Chart.register(
   ScatterController,

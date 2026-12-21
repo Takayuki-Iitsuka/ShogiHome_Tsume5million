@@ -22,7 +22,9 @@
             :key="index"
             :ref="
               (el) => {
-                if (move.type === 'move' && move.last && el) currentMoveRow = el as HTMLElement;
+                if (move.type === 'move' && move.last && el) {
+                  currentMoveRow = el as HTMLElement;
+                }
               }
             "
           >
@@ -181,7 +183,7 @@ watch(activeTab, (tab) => localStorage.setItem(STORAGE_KEY, tab));
 
 const settings = ref(defaultBookImportSettings());
 const inMemoryList = ref<(InMemoryMove | Branch)[]>([]);
-let currentMoveRow: HTMLElement | undefined;
+const currentMoveRow = ref<HTMLElement | null>(null);
 
 const setupInMemoryList = async () => {
   const nodes: { node: ImmutableNode; sfen: string }[] = [];
@@ -232,7 +234,7 @@ onMounted(async () => {
     await setupInMemoryList();
     settings.value = await api.loadBookImportSettings();
     await nextTick();
-    currentMoveRow?.scrollIntoView({ block: "center" });
+    currentMoveRow.value?.scrollIntoView({ block: "center" });
   } catch (e) {
     errorStore.add(e);
     store.destroyModalDialog();

@@ -892,4 +892,15 @@ export const ja: Texts = {
   tsumeFileNotFound(path: string) {
     return `詰将棋ファイルが見つかりません。 [${path}]`;
   },
+  tsumeFileEmpty(path: string) {
+    return `詰将棋ファイルに有効な問題が含まれていません。 [${path}]`;
+  },
+  mateSearchTimedOut: "制限時間内に詰みが見つかりませんでした。",
+  binomialTest: "二項検定",
+  cannotCancelCSAGameBecauseGameStarted:
+    "対局が始まっているため通信対局をキャンセルできませんでした。",
+  analysisFinished: "棋譜解析が終了しました。",
+  confirmationCancelledBecauseOtherOperationPerformed:
+    "確認ダイアログ表示中に他の操作が行われたため処理が中止されました。",
+  failedToLoadRecord: "棋譜の読み込み中にエラーが出ました",
 };

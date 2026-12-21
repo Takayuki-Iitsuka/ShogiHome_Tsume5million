@@ -136,7 +136,7 @@ function getMessageAttachmentsByGameResults(
     });
   } else {
     items.push({
-      text: "二項検定", // TODO: i18n
+      text: t.binomialTest,
       children: [
         `np > 5: ${statistics.npIsGreaterThan5 ? "True" : "False"}`,
         `${t.zValue}: ${statistics.zValue.toFixed(2)}`,
@@ -153,7 +153,6 @@ class Store {
   private _appState = AppState.NORMAL;
   private _customLayout: LayoutProfile | null = null;
   private _isAppSettingsDialogVisible = false;
-  private _isTsumeDatabaseDialogVisible = false;
   private _pvPreview?: PVPreview;
   private usiMonitor = new USIMonitor();
   private blackClock = new Clock();
@@ -242,6 +241,7 @@ class Store {
     this.mateSearchManager
       .on("checkmate", this.onCheckmate.bind(refs))
       .on("notImplemented", this.onNotImplemented.bind(refs))
+      .on("timeout", this.onMateSearchTimeout.bind(refs))
       .on("noMate", this.onNoMate.bind(refs))
       .on("error", this.onCheckmateError.bind(refs));
     setOnStartSearchHandler(this.endUSIIteration.bind(refs));
@@ -475,6 +475,12 @@ class Store {
     }
   }
 
+  showTsumeDatabaseDialog(): void {
+    if (this.appState === AppState.NORMAL) {
+      this._appState = AppState.TSUME_DATABASE_DIALOG;
+    }
+  }
+
   destroyModalDialog(): void {
     if (
       this.appState === AppState.PASTE_DIALOG ||
@@ -493,7 +499,8 @@ class Store {
       this.appState === AppState.ADD_BOOK_MOVES_DIALOG ||
       this.appState === AppState.RESET_BOOK_DIALOG ||
       this.appState === AppState.SEARCH_DUPLICATE_POSITIONS_DIALOG ||
-      this.appState === AppState.ELAPSED_TIME_CHART_DIALOG
+      this.appState === AppState.ELAPSED_TIME_CHART_DIALOG ||
+      this.appState === AppState.TSUME_DATABASE_DIALOG
     ) {
       this._appState = AppState.NORMAL;
     }
@@ -517,16 +524,26 @@ class Store {
     this._isAppSettingsDialogVisible = false;
   }
 
-  get isTsumeDatabaseDialogVisible(): boolean {
-    return this._isTsumeDatabaseDialogVisible;
-  }
-
-  showTsumeDatabaseDialog(): void {
-    this._isTsumeDatabaseDialogVisible = true;
-  }
-
-  closeTsumeDatabaseDialog(): void {
-    this._isTsumeDatabaseDialogVisible = false;
+  loadTsumeProblem(sfen: string): void {
+    if (this.appState !== AppState.TSUME_DATABASE_DIALOG) {
+      return;
+    }
+    const apply = () => {
+      const error = this.recordManager.importRecord(sfen.trim(), { mode: "standard" });
+      if (error) {
+        useErrorStore().add(error);
+        return;
+      }
+      this._appState = AppState.NORMAL;
+    };
+    if (this.recordManager.unsaved) {
+      this.showConfirmation({
+        message: t.areYouSureWantToClearRecord,
+        onOk: apply,
+      });
+    } else {
+      apply();
+    }
   }
 
   get usiMonitors(): USIPlayerMonitor[] {
@@ -765,7 +782,7 @@ class Store {
       return;
     }
     if (this.csaGameManager.state === CSAGameState.GAME) {
-      useErrorStore().add("対局が始まっているため通信対局をキャンセルできませんでした。"); // TODO: i18n
+      useErrorStore().add(t.cannotCancelCSAGameBecauseGameStarted);
       return;
     }
     this.csaGameManager.logout();
@@ -928,7 +945,7 @@ class Store {
 
   private onFinish(): void {
     if (this.appState === AppState.ANALYSIS) {
-      useMessageStore().enqueue({ text: "棋譜解析が終了しました。" });
+      useMessageStore().enqueue({ text: t.analysisFinished });
       this._appState = AppState.NORMAL;
     }
   }
@@ -949,11 +966,11 @@ class Store {
     if (this._researchState !== ResearchState.STARTUP_DIALOG || useBusyState().isBusy) {
       return;
     }
-    useBusyState().retain();
     if (!researchSettings.usi) {
-      useErrorStore().add(new Error("エンジンが設定されていません。"));
+      useErrorStore().add(new Error(t.engineNotSelected));
       return;
     }
+    useBusyState().retain();
     api
       .saveResearchSettings(researchSettings)
       .then(() => this.researchManager.launch(researchSettings))
@@ -1026,11 +1043,11 @@ class Store {
     if (this.appState !== AppState.MATE_SEARCH_DIALOG || useBusyState().isBusy) {
       return;
     }
-    useBusyState().retain();
     if (!mateSearchSettings.usi) {
       useErrorStore().add(new Error(t.engineNotSelected));
       return;
     }
+    useBusyState().retain();
     api
       .saveMateSearchSettings(mateSearchSettings)
       .then(() => this.mateSearchManager.start(mateSearchSettings, this.recordManager.record))
@@ -1080,6 +1097,14 @@ class Store {
       return;
     }
     useErrorStore().add(new Error(t.thisEngineNotSupportsMateSearch));
+    this._appState = AppState.NORMAL;
+  }
+
+  private onMateSearchTimeout(): void {
+    if (this.appState !== AppState.MATE_SEARCH) {
+      return;
+    }
+    useMessageStore().enqueue({ text: t.mateSearchTimedOut });
     this._appState = AppState.NORMAL;
   }
 
@@ -1385,7 +1410,7 @@ class Store {
         }
       })
       .catch((e) => {
-        useErrorStore().add("棋譜の読み込み中にエラーが出ました: " + e); // TODO: i18n
+        useErrorStore().add(`${t.failedToLoadRecord}: ${e}`);
       })
       .finally(() => {
         useBusyState().release();
@@ -1474,7 +1499,7 @@ class Store {
         this.garbledNotified = true;
       }
     } catch (e) {
-      throw new Error(`${t.failedToSaveRecord}: ${e}`);
+      throw new Error(`${t.failedToSaveRecord}: ${e}`, { cause: e });
     }
   }
 
@@ -1614,7 +1639,7 @@ class Store {
       ...confirmation,
       onOk: () => {
         if (this.appState !== lastAppState) {
-          useErrorStore().add("確認ダイアログ表示中に他の操作が行われたため処理が中止されました。"); // TODO: i18n
+          useErrorStore().add(t.confirmationCancelledBecauseOtherOperationPerformed);
           return;
         }
         confirmation.onOk();

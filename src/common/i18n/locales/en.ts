@@ -892,4 +892,15 @@ export const en: Texts = {
   tsumeFileNotFound(path: string) {
     return `Tsume file not found. [${path}]`;
   },
+  tsumeFileEmpty(path: string) {
+    return `No valid problems found in the tsume file. [${path}]`;
+  },
+  mateSearchTimedOut: "Mate search timed out before finding a checkmate.",
+  binomialTest: "Binomial Test",
+  cannotCancelCSAGameBecauseGameStarted:
+    "Cannot cancel the CSA online game because the game has already started.",
+  analysisFinished: "Record analysis finished.",
+  confirmationCancelledBecauseOtherOperationPerformed:
+    "Operation cancelled because another action occurred while the confirmation dialog was open.",
+  failedToLoadRecord: "Failed to load record",
 };
