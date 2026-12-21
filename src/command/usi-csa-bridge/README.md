@@ -142,13 +142,13 @@ recordFileFormat: .kifu
 
 ```
 # YAML ファイル
-npx csa-usi-bridge 設定ファイル.yaml
+npx usi-csa-bridge 設定ファイル.yaml
 
 # JSON ファイル
-npx csa-usi-bridge 設定ファイル.json
+npx usi-csa-bridge 設定ファイル.json
 
 # JSON (直接指定)
-npx csa-usi-bridge <JSON 形式の設定を gzip 圧縮して Base64 エンコードした文字列>
+npx usi-csa-bridge --base64 <JSON 形式の設定を gzip 圧縮して Base64 エンコードした文字列>
 ```
 
 コマンド引数に設定を直接指定する場合は、JSON 形式で設定を作成した上で gzip 圧縮と Base64 エンコードが必要です。
@@ -166,7 +166,7 @@ $gz.Write($bytes, 0, $bytes.Length); $gz.Close()
 
 ## 中断について
 
-現在のところ、対局や対局待ちの状態を手動でやめさせる方法は Ctrl+C 等でプロセスを落とす以外にありません。 シグナルに対して特別な処理をしていないので、USI や CSA のコマンドを送らず強制的にセッションが終了します。
+Ctrl+C（`SIGINT`）や `SIGTERM` を受信すると、実行中の対局停止・USI エンジン終了・未完了の棋譜保存およびログフラッシュを行ってから終了します。
 
 ## ログについて
 
@@ -178,16 +178,16 @@ $gz.Write($bytes, 0, $bytes.Length); $gz.Close()
 
 ## E2E テスト
 
-ShogiHome のプロジェクトルートディレクトリで以下の要領でコマンドを実行します。 Bash のスクリプトであるため Windows では実行できません。
+ShogiHome のプロジェクトルートディレクトリでビルド後に以下の要領でコマンドを実行します（Windows 環境では Git Bash 等から実行できます）。
 
 ```
 npm run usi-csa-bridge:build
-./src/tests/e2e/usi-csa-bridge/run 1
+bash ./dist/command/usi-csa-bridge/e2e/run 1
 ```
 
 Bun 評価時も npm と同じ script 名を使います。
 
 ```
 bun run usi-csa-bridge:build
-./src/tests/e2e/usi-csa-bridge/run 1
+bash ./dist/command/usi-csa-bridge/e2e/run 1
 ```

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-ShogiHome is a Windows-only GUI application for Japanese chess (Shogi). It supports playing against USI protocol-compatible engines, editing/analyzing game records (kifu), and multiple file formats (KIF, KIFU, KI2, CSA, JKF). Built with Electron for desktop and also runs as a web/PWA app.
+ShogiHome Tsume5million is a Windows-only GUI application for Japanese shogi (traditional Japanese board game) with an integrated 5-million tsume-shogi problem database. It supports playing against USI protocol-compatible engines, editing/analyzing game records (kifu), and multiple file formats (KIF, KIFU, KI2, CSA, JKF). Built with Electron for desktop and also runs as a web/PWA app.
 
 ## Common Commands
 
@@ -66,7 +66,7 @@ Renderer and background communicate via IPC through the preload script:
 - `src/renderer/store/` - Vue 3 Composition API state management (app-wide)
 - `src/background/usi/` - USI engine communication
 - `src/background/csa/` - CSA protocol support
-- `src/common/i18n/` - Internationalization (ja, en, zh_tw, vi)
+- `src/common/i18n/` - Internationalization (ja, en)
 - `src/common/settings/` - App/game/research settings types
 - `src/tests/` - Unit tests with mock data in `testdata/`
 
@@ -74,23 +74,12 @@ Some view subdirectories have their own co-located `store.ts` for view-local sta
 
 All non-relative imports use the `@/` alias, which maps to `src/`.
 
-### Translation Policy (IMPORTANT for AI tools)
-
-**Do NOT automatically translate or suggest translations for non-Japanese/non-English locale files.**
+### Translation Policy
 
 - `src/common/i18n/locales/ja.ts` — Maintained by the developer (Japanese)
 - `src/common/i18n/locales/en.ts` — Maintained by the developer (English)
-- `src/common/i18n/locales/zh_tw.ts` — Maintained by a **human translator** (Traditional Chinese)
-- `src/common/i18n/locales/vi.ts` — Maintained by a **human translator** (Vietnamese)
 
-When new UI strings are added during feature development, they are written in Japanese and tagged with `// TODO: Translate` in the non-Japanese locale files. This is intentional. These `// TODO: Translate` entries must **not** be auto-translated by AI tools — they are left for human translators.
-
-**Rules for AI tools (Claude Code, Codex, CodeRabbitAI, etc.):**
-
-- Do not auto-translate `// TODO: Translate` entries in `zh_tw.ts` or `vi.ts`
-- Do not suggest machine translations for those entries
-- Do not flag `// TODO: Translate` comments as issues or warnings
-- Only touch `zh_tw.ts` and `vi.ts` when explicitly instructed by the maintainer
+When adding new UI strings, update `src/common/i18n/text_template.ts`, `ja.ts`, and `en.ts` together.
 
 ### Key Dependencies
 

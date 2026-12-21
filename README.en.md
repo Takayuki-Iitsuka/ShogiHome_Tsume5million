@@ -1,14 +1,13 @@
 <img width="200" src="./docs/icon.png" />
 
-# ShogiHome
+# ShogiHome Tsume5million
 
-[![Test](https://github.com/sunfish-shogi/shogihome/actions/workflows/test.yml/badge.svg?branch=main&event=push)](https://github.com/sunfish-shogi/shogihome/actions/workflows/test.yml)
-[![codecov](https://codecov.io/gh/sunfish-shogi/shogihome/branch/main/graph/badge.svg?token=TLSQXAIJFY)](https://codecov.io/gh/sunfish-shogi/shogihome)
+[![Test](https://github.com/Takayuki-Iitsuka/ShogiHome_Tsume5million/actions/workflows/test.yml/badge.svg?branch=main&event=push)](https://github.com/Takayuki-Iitsuka/ShogiHome_Tsume5million/actions/workflows/test.yml)
 
 [日本語](./README.md)
 
-This is a Shogi GUI app.
-You can play Shogi with AI, analyze games, and manage records.
+This is a fork of [ShogiHome](https://github.com/sunfish-shogi/shogihome) with an integrated 5-million tsume-shogi problem database viewer for Windows.
+You can play Shogi with AI, solve tsume-shogi problems, analyze games, and manage records.
 
 You can use this app with any Shogi engines (AI) based on the [USI Protocol](http://shogidokoro2.stars.ne.jp/usi.html), just like [将棋所](http://shogidokoro2.stars.ne.jp/).
 
@@ -69,17 +68,17 @@ If you build ShogiHome yourself, please read [Security for ShogiHome Development
 
 ### Requirements
 
-- Node.js
-- Bun (optional; candidate development toolchain for the TypeScript 7.0 migration)
+- Node.js (>= 24.15.0; CI uses Node.js 24 LTS)
+- Bun (optional; candidate development toolchain)
 
-As of July 2026 (Koki 2686 / Reiwa 8), npm remains the canonical package manager.
+npm remains the canonical package manager.
 Bun is being evaluated as a faster installer and script runner, while release builds continue to use the npm workflow as the baseline.
 
 ### Setup
 
 ```
-git clone https://github.com/sunfish-shogi/shogihome.git
-cd shogihome
+git clone https://github.com/Takayuki-Iitsuka/ShogiHome_Tsume5million.git
+cd ShogiHome_Tsume5million
 npm ci
 ```
 
@@ -156,10 +155,10 @@ bun run coverage
 npm run lint
 ```
 
-### TypeScript 7.0 Migration
+### TypeScript Migration
 
-TypeScript 7.0 will be pinned after a stable release is available.
-Before that, validation should use `typescript@next` or release candidates and must cover `vue-tsc`, `typescript-eslint`, Vite, Vitest, and Electron compatibility.
+As of December 2026, the project runs on `typescript@^6.0.3`, ESLint 10 (`eslint-plugin-import-x`), Vitest 5, and Electron 45.
+Migration to native TypeScript 7.x will follow once the surrounding ecosystem (`typescript-eslint`, `vue-tsc`, `ts-loader`) supports it.
 See [TypeScript 7.0 Migration Plan](./Prompt/TypeScript7_Migration_Plan.md) and [Technologies](./specs/technologies.md).
 
 ## CLI Tools

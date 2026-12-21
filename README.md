@@ -51,10 +51,10 @@ mate3_5_7_9_11\
 
 ### 必要なもの
 
-- Node.js
-- Bun（任意、TypeScript 7.0 移行後の開発基盤候補）
+- Node.js（v24.15.0 以上、CI は Node.js 24 LTS）
+- Bun（任意、開発基盤候補）
 
-2026年（皇紀2686年・令和8年）7月時点では npm を正本の package manager として扱います。
+npm を正本の package manager として扱います。
 Bun は高速な install / script runner として評価中であり、release build は npm 手順を基準にします。
 
 ### セットアップ
@@ -138,10 +138,10 @@ bun run coverage
 npm run lint
 ```
 
-### TypeScript 7.0 移行メモ
+### TypeScript 移行メモ
 
-TypeScript 7.0 は stable 版公開後に固定します。
-公開前は `typescript@next` または release candidate で検証し、`vue-tsc`、`typescript-eslint`、Vite、Vitest、Electron 関連の互換性を確認します。
+2026年12月時点で `typescript@^6.0.3`、ESLint 10（`eslint-plugin-import-x`）、Vitest 5、Electron 45 へ更新済みです。
+TypeScript 7.x（ネイティブバイナリ版）は `typescript-eslint` 等のエコシステムが正式対応した後に移行します。
 詳細は [TypeScript 7.0 移行・依存更新計画](./Prompt/TypeScript7_Migration_Plan.md) と [技術スタック一覧](./specs/technologies.md) を参照してください。
 
 ## ライセンス
