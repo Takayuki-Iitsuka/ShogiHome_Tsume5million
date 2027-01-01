@@ -114,7 +114,7 @@
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.4",
-    "webpack": "^5.114.1",
+    "webpack": "^5.114.4",
     "webpack-cli": "^7.3.3"
   },
   "overrides": {
